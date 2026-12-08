@@ -1,8 +1,9 @@
 import type { EffectScope } from 'vue'
 import type { ConvexPublicRuntimeConfig } from '../../types/config'
+import { useAuth } from '@clerk/nuxt/composables'
 import { effectScope, watch } from 'vue'
 import { useConvexAuth } from '#convex'
-import { defineNuxtPlugin, useAuth, useRuntimeConfig } from '#imports'
+import { defineNuxtPlugin, useRuntimeConfig } from '#imports'
 import { createClerkTokenFetcher } from './token'
 
 /**
@@ -47,10 +48,9 @@ export default defineNuxtPlugin({
 
     // The token carries the organization, so switching it needs a new one
     watch(() => isLoaded.value ? sessionId.value ? `${sessionId.value}:${orgId.value ?? ''}:${orgRole.value ?? ''}` : null : undefined, (key, previous) => {
-      if (key === undefined || previous === undefined)
-        return
       if (key) {
-        authenticate()
+        if (!scope || previous !== undefined)
+          authenticate()
         return
       }
       // Disposing the scope clears the client's auth

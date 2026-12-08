@@ -25,15 +25,18 @@ async function setupModule(overrides: NuxtConfig = {}) {
 describe('clerk integration', () => {
   it('picks the clerk provider and registers the client token plugin after Clerk\'s', async () => {
     const { plugins, tokenPlugin, proxy, convex } = await setupModule()
+    const clerkIndex = plugins.findIndex(plugin => /@clerk\/nuxt\/.*runtime\/plugin(?:\.\w+)?$/.test(plugin.src))
 
+    expect(clerkIndex).toBeGreaterThanOrEqual(0)
     expect(tokenPlugin).toMatchObject({ mode: 'client' })
-    expect(plugins.indexOf(tokenPlugin!)).toBeGreaterThan(plugins.findIndex(plugin => /@clerk\/nuxt\/.*runtime\/plugin(?:\.\w+)?$/.test(plugin.src)))
+    expect(plugins.indexOf(tokenPlugin!)).toBeGreaterThan(clerkIndex)
     expect(proxy).toBeUndefined()
     expect(convex.auth).toEqual({ provider: 'clerk', basePath: '/api/auth', proxy: false, jwtTemplate: 'convex' })
   })
 
   it('honours a custom JWT template', async () => {
-    const { convex } = await setupModule({ convex: { auth: { jwtTemplate: 'my-convex' } } } as NuxtConfig)
+    const { convex, tokenPlugin } = await setupModule({ convex: { auth: { provider: 'clerk', jwtTemplate: 'my-convex' } } } as NuxtConfig)
+    expect(tokenPlugin).toMatchObject({ mode: 'client' })
     expect(convex.auth.jwtTemplate).toBe('my-convex')
   })
 
