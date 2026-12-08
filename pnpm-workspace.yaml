@@ -81,6 +81,7 @@ catalogs:
   prod:
     '@nuxt/kit': ^4.6.2
     '@valibot/to-json-schema': ^1.8.0
+    '@vue/devtools-api': ^8.2.1
     consola: ^3.4.2
     defu: ^6.1.7
     nostics: ^1.4.0

@@ -91,6 +91,13 @@ What stays on the server, and the checks that remain your job.
 :::
 ::
 
+## DevTools
+
+Two DevTools panels come with the module in development:
+
+- the **Convex** tab in Nuxt DevTools links to your deployment in the Convex dashboard. Turn it off with `convex.devtools: false`.
+- the **Convex** custom inspector in Vue DevTools (also reachable from Nuxt DevTools) shows the client's connection, auth state and subscriptions from `useConvexQuery` and `useConvexQueries`. It comes from `vue-convex`; see [DevTools in the Vue guide](/vue-guide#devtools). Production builds leave it out.
+
 ## Related sections
 
 - [Getting Started](/getting-started) to install the module

@@ -1,7 +1,7 @@
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import { computed, toValue } from 'vue'
 import { createQueryResource } from './internal/query'
-import { requireRealtimeClient, useConvexRuntimeContext } from './internal/useConvexRuntimeContext'
+import { useConvexRuntimeContext } from './internal/useConvexRuntimeContext'
 import { useConvexStorageOptions } from './internal/useConvexStorageOptions'
 
 export interface ConvexStorageReturn {
@@ -17,7 +17,7 @@ export function useConvexStorage(): ConvexStorageReturn {
 
   return {
     async generateUploadUrl() {
-      return await requireRealtimeClient(context.clientRef).mutation(storage.generateUploadUrl, {})
+      return await context.runCommand(client => client.mutation(storage.generateUploadUrl, {}))
     },
     getUrl(storageId) {
       const { data } = createQueryResource(context, storage.getUrl, () => {
@@ -27,7 +27,7 @@ export function useConvexStorage(): ConvexStorageReturn {
       return computed(() => data.value ?? null)
     },
     async remove(storageId) {
-      await requireRealtimeClient(context.clientRef).mutation(storage.remove, { storageId })
+      await context.runCommand(client => client.mutation(storage.remove, { storageId }))
     },
   }
 }

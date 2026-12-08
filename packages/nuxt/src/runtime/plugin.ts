@@ -58,6 +58,7 @@ export default defineNuxtPlugin({
       server: config.ssr ?? config.server ?? true,
       serverAuth,
       initialAuth: authState.value ?? undefined,
+      keepAlive: config.keepAlive || false,
       clientOptions,
       hydration: {
         set: (key, entry) => {

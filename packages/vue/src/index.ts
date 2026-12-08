@@ -16,6 +16,6 @@ export type { UseConvexMutationOptions, UseConvexMutationReturn } from './useCon
 export { useConvexPaginatedQuery } from './useConvexPaginatedQuery'
 export type { UseConvexPaginatedQueryOptions, UseConvexPaginatedQueryReturn } from './useConvexPaginatedQuery'
 export { useConvexQueries } from './useConvexQueries'
-export type { QueryEntry, UseConvexQueriesReturn } from './useConvexQueries'
+export type { QueryEntry, UseConvexQueriesOptions, UseConvexQueriesReturn } from './useConvexQueries'
 export { useConvexQuery } from './useConvexQuery'
 export type { ConvexQueryError, UseConvexQueryArgs, UseConvexQueryOptions, UseConvexQueryReturn } from './useConvexQuery'

@@ -290,6 +290,9 @@ catalogs:
     '@valibot/to-json-schema':
       specifier: ^1.8.0
       version: 1.8.0
+    '@vue/devtools-api':
+      specifier: ^8.2.1
+      version: 8.2.1
     consola:
       specifier: ^3.4.2
       version: 3.4.2
@@ -538,6 +541,9 @@ importers:
 
   packages/vue:
     dependencies:
+      '@vue/devtools-api':
+        specifier: catalog:prod
+        version: 8.2.1
       convex:
         specifier: '>=1.48.0'
         version: 1.48.0(react@19.3.1)
