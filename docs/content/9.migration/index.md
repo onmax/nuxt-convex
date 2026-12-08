@@ -46,6 +46,6 @@ If a newer release of the source library changes an export, trust its documentat
 
 ## Three differences that apply to every migration
 
-- **SSR is opt-in per component by awaiting.** `await useConvexQuery(...)` fetches during SSR and hydrates the result. Without `await`, nothing is fetched on the server. See [SSR & Hydration](/nuxt-module/ssr-and-hydration).
+- **Server fetching is opt-in per query.** With SSR fetching enabled, `await useConvexQuery(...)` or call `suspense()` to start the fetch. Nuxt [hydrates the result automatically](/nuxt-module/ssr-and-hydration); standalone Vue needs a [`hydration` adapter](/migration/from-convex-vue#query) to reuse the result in the browser.
 - **Errors are refs.** Query, mutation and pagination errors land in an `error` ref. Awaiting a query never rejects. Use `suspense()` if you want a rejection.
 - **The token stays on the server.** In Nuxt, the server resolves the Convex JWT per request and the payload carries only `isAuthenticated`. See [Authenticated SSR](/nuxt-module/authenticated-ssr).
