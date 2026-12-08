@@ -76,10 +76,12 @@ const module: NuxtModule<ConvexConfig> = defineNuxtModule<ConvexConfig>({
     if (options.server !== undefined)
       moduleWarnings.NUXT_CONVEX_D0001()
 
+    const clerk = await hasClerkModule(nuxt)
     const config = resolveConvexOptions(options, {
       env: process.env,
       dotenvLocal: nuxt.options.dev ? readDotenvLocal(nuxt.options.rootDir) : undefined,
       betterAuth: hasNuxtModule('@nuxtjs/better-auth', nuxt) ? { clientOnly: betterAuthOptions?.clientOnly ?? false } : undefined,
+      clerk,
     })
     const convexRoot = resolveConvexRoot(nuxt, config.dir)
 
@@ -94,6 +96,8 @@ const module: NuxtModule<ConvexConfig> = defineNuxtModule<ConvexConfig>({
     addPlugin(resolve('./runtime/plugin'))
     if (config.runtime.auth.provider === 'better-auth' && hasNuxtModule('@nuxtjs/better-auth', nuxt))
       addPlugin({ src: resolve('./runtime/better-auth/plugin'), mode: 'client' }, { append: true })
+    if (config.runtime.auth.provider === 'clerk' && clerk)
+      addPlugin({ src: resolve('./runtime/clerk/plugin'), mode: 'client' }, { append: true })
 
     dedupeConvex(nuxt)
     setupConvexApiAlias(nuxt, convexRoot)
@@ -134,6 +138,18 @@ const module: NuxtModule<ConvexConfig> = defineNuxtModule<ConvexConfig>({
 })
 
 export default module
+
+async function hasClerkModule(nuxt: Nuxt): Promise<boolean> {
+  if (hasNuxtModule('@clerk/nuxt', nuxt))
+    return true
+
+  for (const entry of nuxt.options.modules) {
+    const candidate = Array.isArray(entry) ? entry[0] : entry
+    if (typeof candidate === 'function' && (await candidate.getMeta?.())?.name === '@clerk/nuxt')
+      return true
+  }
+  return false
+}
 
 /**
  * Resolve `convex` once, from the app root, in every Vite environment.

@@ -9,6 +9,8 @@ export interface ResolveConvexOptionsContext {
   dotenvLocal?: Env
   /** Set when `@nuxtjs/better-auth` is installed */
   betterAuth?: { clientOnly: boolean }
+  /** Set when `@clerk/nuxt` is installed */
+  clerk?: boolean
 }
 
 export interface ResolvedConvexOptions {
@@ -35,19 +37,22 @@ export function resolveConvexOptions(options: ConvexConfig, ctx: ResolveConvexOp
       storage: Boolean(options.storage),
       r2: Boolean(options.r2),
       clientOptions: { ...options.clientOptions },
-      auth: resolveAuth(options.auth, ctx.betterAuth),
+      auth: resolveAuth(options.auth, ctx),
     },
   }
 }
 
-function resolveAuth(input: ConvexConfig['auth'], betterAuth: ResolveConvexOptionsContext['betterAuth']): ResolvedConvexAuthConfig {
+function resolveAuth(input: ConvexConfig['auth'], { betterAuth, clerk }: ResolveConvexOptionsContext): ResolvedConvexAuthConfig {
   const options = input && input !== true ? input : {}
   const basePath = options.basePath || '/api/auth'
+  // Better Auth wins when both are installed
   const provider = input === false || options.provider === false
     ? 'none'
-    : options.provider ?? (betterAuth ? 'better-auth' : 'none')
+    : options.provider ?? (betterAuth ? 'better-auth' : clerk ? 'clerk' : 'none')
 
   // `@nuxtjs/better-auth` with a server serves `/api/auth/**` itself
   const proxy = provider === 'better-auth' && (options.proxy ?? (!betterAuth || betterAuth.clientOnly))
+  if (provider === 'clerk')
+    return { provider, basePath, proxy, jwtTemplate: options.jwtTemplate || 'convex' }
   return { provider, basePath, proxy }
 }

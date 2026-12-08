@@ -29,9 +29,10 @@ export const convexPublicRuntimeConfigSchema = v.object({
     logger: v.optional(v.boolean()),
   } satisfies ClientOptionSchemas),
   auth: v.object({
-    provider: v.picklist(['better-auth', 'none']),
+    provider: v.picklist(['better-auth', 'clerk', 'none']),
     basePath: v.string(),
     proxy: v.boolean(),
+    jwtTemplate: v.optional(v.string()),
   }),
 })
 

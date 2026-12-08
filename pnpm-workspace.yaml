@@ -1,6 +1,5 @@
 minimumReleaseAgeExcludePrune: true
 minimumReleaseAgeExclude:
-  - '@nuxtjs/better-auth@0.3.12'
   - vite@8.3.5
   - vite-doctor@0.1.4
 
@@ -10,14 +9,6 @@ trustPolicyExclude:
   - semver
   # Same trusted publisher as 0.1.0, published without the manual approval step pnpm compares.
   - vite-doctor@0.1.4
-
-# @convex-dev/better-auth (<= 0.12.5) needs better-auth <1.7: it imports
-# better-auth/plugins/oidc-provider, which 1.7 removed. @nuxtjs/better-auth asks for >=1.7,
-# but its client-only mode works with 1.6. Drop this once 1.7 support ships:
-# https://github.com/get-convex/better-auth/pull/444
-peerDependencyRules:
-  allowedVersions:
-    '@nuxtjs/better-auth>better-auth': 1.6.33
 
 shellEmulator: true
 
@@ -68,7 +59,7 @@ catalogs:
     tsdown: ^0.23.2
     typescript: ^6.0.3
   convex:
-    '@convex-dev/better-auth': ^0.12.5
+    '@convex-dev/better-auth': ^0.13.1
     '@convex-dev/r2': ^0.10.4
     convex: ^1.48.0
   lint:
@@ -82,9 +73,10 @@ catalogs:
     '@nuxt/devtools-kit': 4.0.0-beta.7
     vue: ^3.5.44
   playground:
+    '@clerk/nuxt': ^3.1.0
     '@nuxthub/core': ^0.10.11
-    '@nuxtjs/better-auth': ^0.3.12
-    better-auth: 1.6.33
+    '@nuxtjs/better-auth': ^0.3.19
+    better-auth: ^1.7.25
     wrangler: ^4.152.0
   prod:
     '@nuxt/kit': ^4.6.2
