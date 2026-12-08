@@ -23,6 +23,29 @@ describe('auth proxy', () => {
     vi.unstubAllGlobals()
   })
 
+  it('sends the app origin in the forwarded headers @convex-dev/better-auth checks against trustedOrigins', async () => {
+    const fetch = vi.fn(async () => new Response('{}'))
+    vi.stubGlobal('fetch', fetch)
+    mocks.runtimeConfig.public.convex = { siteUrl: 'https://happy-otter-123.convex.site' }
+    const url = new URL('https://app.example.com/api/auth/get-session')
+    const req = new Request(url, { headers: {
+      'x-better-auth-forwarded-host': 'evil.example',
+      'x-better-auth-forwarded-proto': 'http',
+      'x-forwarded-host': 'evil.example',
+    } })
+
+    await authProxy({ req, url } as any)
+
+    const [upstream, init] = fetch.mock.calls[0] as unknown as [URL, RequestInit]
+    expect(upstream.href).toBe('https://happy-otter-123.convex.site/api/auth/get-session')
+    expect(Object.fromEntries(new Headers(init.headers))).toMatchObject({
+      'x-better-auth-forwarded-host': 'app.example.com',
+      'x-better-auth-forwarded-proto': 'https',
+      'x-forwarded-host': 'app.example.com',
+      'x-forwarded-proto': 'https',
+    })
+  })
+
   it('answers 500 with NUXT_CONVEX_R0006 when there is no site URL', async () => {
     mocks.runtimeConfig.public.convex = { url: 'https://convex.example.com' }
 

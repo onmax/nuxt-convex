@@ -34,6 +34,24 @@ title: 'Cloudflare R2'
 ---
 Upload files to R2 through the Convex R2 component and the Nuxt-side upload helper.
 :::
+
+:::card
+---
+icon: i-lucide-key-round
+to: /integrations/auth0
+title: 'Auth0'
+---
+Pass an Auth0 ID token from `@auth0/auth0-nuxt` to the `convex:token` hook and the browser token fetcher.
+:::
+
+:::card
+---
+icon: i-lucide-building-2
+to: /integrations/workos-authkit
+title: 'WorkOS AuthKit'
+---
+Sign in with AuthKit through the WorkOS Node SDK and feed its access token to Convex.
+:::
 ::
 
 ## Before you start
