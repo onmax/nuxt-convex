@@ -19,6 +19,15 @@ Run Better Auth inside Convex, proxy it through your app, and render signed-in p
 
 :::card
 ---
+icon: i-lucide-key-round
+to: /integrations/clerk
+title: 'Clerk'
+---
+Sign users in with `@clerk/nuxt` and run SSR queries, server routes and the realtime client as them.
+:::
+
+:::card
+---
 icon: i-lucide-cloud
 to: /integrations/r2
 title: 'Cloudflare R2'
@@ -49,5 +58,5 @@ Sign in with AuthKit through the WorkOS Node SDK and feed its access token to Co
 
 - Install and verify the core module first through [Getting Started](/getting-started/installation)
 - Keep the Nuxt-specific setup in this section
-- Use [Authenticated SSR](/nuxt-module/authenticated-ssr) for providers other than Better Auth
+- Use [Authenticated SSR](/nuxt-module/authenticated-ssr) for providers other than Better Auth and Clerk
 - Use [Convex Patterns](/convex-patterns) and [API Reference](/api-reference) for the shared runtime details

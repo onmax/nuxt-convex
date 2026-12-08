@@ -73,6 +73,7 @@ catalogs:
     '@nuxt/devtools-kit': 4.0.0-beta.7
     vue: ^3.5.44
   playground:
+    '@clerk/nuxt': ^3.1.0
     '@nuxthub/core': ^0.10.11
     '@nuxtjs/better-auth': ^0.3.19
     better-auth: ^1.7.25
