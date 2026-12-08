@@ -142,6 +142,51 @@ describe('server token resolver', () => {
     expect(mocks.serverFetch).not.toHaveBeenCalled()
   })
 
+  it('asks the Clerk session for a token from the JWT template', async () => {
+    mocks.runtimeConfig.public.convex.auth = { provider: 'clerk', basePath: '/api/auth', proxy: false, jwtTemplate: 'convex-app' }
+    const getToken = vi.fn(async () => 'clerk-jwt')
+    const event = createEvent()
+    event.context.auth = () => ({ userId: 'user_1', sessionClaims: { aud: 'app' }, getToken })
+
+    expect(await getConvexToken(event)).toBe('clerk-jwt')
+    expect(getToken).toHaveBeenCalledWith({ template: 'convex-app' })
+    expect(event.res.headers.get('vary')).toBe('Cookie')
+    expect(event.res.headers.get('cache-control')).toBe('private, no-cache')
+    expect(mocks.serverFetch).not.toHaveBeenCalled()
+  })
+
+  it('uses Clerk session tokens issued for Convex as they are', async () => {
+    mocks.runtimeConfig.public.convex.auth = { provider: 'clerk', basePath: '/api/auth', proxy: false, jwtTemplate: 'convex' }
+    const getToken = vi.fn(async () => 'session-jwt')
+    const event = createEvent()
+    event.context.auth = () => ({ userId: 'user_1', sessionClaims: { aud: 'convex' }, getToken })
+
+    expect(await getConvexToken(event)).toBe('session-jwt')
+    expect(getToken).toHaveBeenCalledWith({})
+  })
+
+  it('stays anonymous without a Clerk session, middleware or template', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    mocks.runtimeConfig.public.convex.auth = { provider: 'clerk', basePath: '/api/auth', proxy: false, jwtTemplate: 'convex' }
+    const getToken = vi.fn(async () => null)
+
+    const signedOut = createEvent()
+    signedOut.context.auth = () => ({ userId: null, sessionClaims: null, getToken })
+    expect(await getConvexToken(signedOut)).toBeNull()
+    expect(getToken).not.toHaveBeenCalled()
+    expect(signedOut.res.headers.get('cache-control')).toBeNull()
+
+    expect(await getConvexToken(createEvent())).toBeNull()
+
+    const missingTemplate = createEvent()
+    missingTemplate.context.auth = () => ({ userId: 'user_1', getToken: async () => {
+      throw new Error('Not Found')
+    } })
+    expect(await getConvexToken(missingTemplate)).toBeNull()
+    expect(warn).toHaveBeenCalledTimes(1)
+    warn.mockRestore()
+  })
+
   it('works with h3 v1 events, which expose a node response', async () => {
     mocks.hooks.push((_event, ctx) => {
       ctx.token = 'jwt-3'

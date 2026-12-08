@@ -3,6 +3,8 @@
 /// <reference types="nuxt/app" />
 
 declare module '#imports' {
+  // Auto-imported by @clerk/nuxt
+  export { useAuth } from '@clerk/nuxt/composables'
   // Auto-imported by @nuxtjs/better-auth
   export { useUserSession } from '@nuxtjs/better-auth/composables'
   export * from 'nuxt/app'

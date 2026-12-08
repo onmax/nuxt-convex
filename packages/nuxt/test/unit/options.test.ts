@@ -41,4 +41,15 @@ describe('resolveConvexOptions', () => {
     expect(auth({ auth: false }, { clientOnly: true })).toEqual({ provider: 'none', basePath: '/api/auth', proxy: false })
     expect(auth({ auth: { provider: false, proxy: true } }, { clientOnly: true }).proxy).toBe(false)
   })
+
+  it('picks Clerk when @clerk/nuxt is installed, after Better Auth', () => {
+    const auth = (options: Parameters<typeof resolveConvexOptions>[0], ctx: { betterAuth?: { clientOnly: boolean }, clerk?: boolean } = {}) =>
+      resolveConvexOptions(options, { env: {}, ...ctx }).runtime.auth
+
+    expect(auth({}, { clerk: true })).toEqual({ provider: 'clerk', basePath: '/api/auth', proxy: false, jwtTemplate: 'convex' })
+    expect(auth({ auth: { jwtTemplate: 'app' } }, { clerk: true }).jwtTemplate).toBe('app')
+    expect(auth({}, { clerk: true, betterAuth: { clientOnly: true } }).provider).toBe('better-auth')
+    expect(auth({ auth: { provider: 'clerk' } }, { clerk: true, betterAuth: { clientOnly: true } })).toEqual({ provider: 'clerk', basePath: '/api/auth', proxy: false, jwtTemplate: 'convex' })
+    expect(auth({ auth: false }, { clerk: true }).provider).toBe('none')
+  })
 })

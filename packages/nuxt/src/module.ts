@@ -80,6 +80,7 @@ const module: NuxtModule<ConvexConfig> = defineNuxtModule<ConvexConfig>({
       env: process.env,
       dotenvLocal: nuxt.options.dev ? readDotenvLocal(nuxt.options.rootDir) : undefined,
       betterAuth: hasNuxtModule('@nuxtjs/better-auth', nuxt) ? { clientOnly: betterAuthOptions?.clientOnly ?? false } : undefined,
+      clerk: hasNuxtModule('@clerk/nuxt', nuxt),
     })
     const convexRoot = resolveConvexRoot(nuxt, config.dir)
 
@@ -94,6 +95,8 @@ const module: NuxtModule<ConvexConfig> = defineNuxtModule<ConvexConfig>({
     addPlugin(resolve('./runtime/plugin'))
     if (config.runtime.auth.provider === 'better-auth' && hasNuxtModule('@nuxtjs/better-auth', nuxt))
       addPlugin({ src: resolve('./runtime/better-auth/plugin'), mode: 'client' }, { append: true })
+    if (config.runtime.auth.provider === 'clerk' && hasNuxtModule('@clerk/nuxt', nuxt))
+      addPlugin({ src: resolve('./runtime/clerk/plugin'), mode: 'client' }, { append: true })
 
     dedupeConvex(nuxt)
     setupConvexApiAlias(nuxt, convexRoot)
