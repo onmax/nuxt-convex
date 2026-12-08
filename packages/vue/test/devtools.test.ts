@@ -1,0 +1,200 @@
+import type { ConvexDevtoolsSnapshot } from '../src/internal/devtools-state'
+import type { QueryRecord } from '../src/internal/registry'
+import type { ConvexRuntimeContext } from '../src/internal/runtime'
+import { ConvexError } from 'convex/values'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, inject } from 'vue'
+import { buildInspectorState, buildInspectorTree } from '../src/internal/devtools-state'
+import { createHarness, emitConnectionState, getLastRealtimeClient, queryRef, resetClients } from './helpers/runtimeHarness'
+
+const devtools = vi.hoisted(() => ({ setupDevtoolsPlugin: vi.fn() }))
+vi.mock('@vue/devtools-api', () => devtools)
+
+const { useConvexQuery } = await import('../src/index')
+const { CONVEX_VUE_KEY } = await import('../src/internal/runtime')
+const { readDevtoolsSnapshot, setupConvexDevtools } = await import('../src/internal/devtools')
+
+const url = 'https://test.convex.cloud'
+
+function record(overrides: Partial<QueryRecord> = {}): QueryRecord {
+  return { key: 'tasks:list|{}', name: 'tasks:list', args: {}, consumers: 1, held: 0, status: 'success', data: [1], updatedAt: 0, ...overrides }
+}
+
+function snapshot(overrides: Partial<ConvexDevtoolsSnapshot> = {}): ConvexDevtoolsSnapshot {
+  return {
+    status: 'connected',
+    url,
+    connection: undefined,
+    auth: { isLoading: false, isAuthenticated: false },
+    queries: [],
+    ...overrides,
+  }
+}
+
+describe('inspector tree', () => {
+  it('has Connection, Auth and Queries nodes', () => {
+    const tree = buildInspectorTree(snapshot({ queries: [record()] }))
+
+    expect(tree.map(node => [node.id, node.label, node.tags?.[0]?.label])).toEqual([
+      ['connection', 'Connection', 'connecting'],
+      ['auth', 'Auth', 'anonymous'],
+      ['queries', 'Queries', '1'],
+    ])
+    expect(tree[2]!.children).toEqual([{ id: 'query:tasks:list|{}', label: 'tasks:list', tags: [expect.objectContaining({ label: 'success' })] }])
+  })
+
+  it('tags shared and kept-alive queries', () => {
+    const [, , queries] = buildInspectorTree(snapshot({ queries: [record({ consumers: 0, held: 1 }), record({ key: 'b', consumers: 3, status: 'pending' })] }))
+
+    expect(queries!.children!.map(node => node.tags!.map(t => t.label))).toEqual([
+      ['success', '×0', 'kept alive'],
+      ['pending', '×3'],
+    ])
+  })
+
+  it('filters queries by function name', () => {
+    const queries = [record({ key: 'a', name: 'tasks:list' }), record({ key: 'b', name: 'users:me' })]
+    expect(buildInspectorTree(snapshot({ queries }), 'USERS')[2]!.children!.map(node => node.label)).toEqual(['users:me'])
+  })
+
+  it('reflects the controller and auth state', () => {
+    const online = buildInspectorTree(snapshot({ connection: { isWebSocketConnected: true } as ConvexDevtoolsSnapshot['connection'], auth: { isLoading: false, isAuthenticated: true } }))
+    expect(online.map(node => node.tags?.[0]?.label).slice(0, 2)).toEqual(['online', 'signed in'])
+
+    const offline = buildInspectorTree(snapshot({ status: 'disconnected', auth: { isLoading: true, isAuthenticated: false } }))
+    expect(offline.map(node => node.tags?.[0]?.label).slice(0, 2)).toEqual(['disconnected', 'loading'])
+  })
+})
+
+describe('inspector state', () => {
+  it('shows the controller and every connectionState() field', () => {
+    const since = new Date(0)
+    const state = buildInspectorState(snapshot({
+      connection: { isWebSocketConnected: true, connectionCount: 2, timeOfOldestInflightRequest: since } as ConvexDevtoolsSnapshot['connection'],
+    }), 'connection')
+
+    expect(state).toEqual({
+      Controller: [{ key: 'status', value: 'connected', editable: false }, { key: 'url', value: url, editable: false }],
+      WebSocket: [
+        { key: 'isWebSocketConnected', value: true, editable: false },
+        { key: 'connectionCount', value: 2, editable: false },
+        { key: 'timeOfOldestInflightRequest', value: since.toISOString(), editable: false },
+      ],
+    })
+  })
+
+  it('shows auth claims without the token', () => {
+    const state = buildInspectorState(snapshot({ auth: { isLoading: false, isAuthenticated: true, provider: 'https://auth.example', tokenExpiresAt: 1000 } }), 'auth')
+
+    expect(state!.Auth!.map(({ key, value }) => [key, value])).toEqual([
+      ['isLoading', false],
+      ['isAuthenticated', true],
+      ['provider', 'https://auth.example'],
+      ['tokenExpiresAt', '1970-01-01T00:00:01.000Z'],
+    ])
+  })
+
+  it('shows a query with its data, or its error', () => {
+    const ok = buildInspectorState(snapshot({ queries: [record({ args: { userId: '1' }, consumers: 0, held: 1 })] }), 'query:tasks:list|{}')
+    expect(ok!.Query!.map(({ key, value }) => [key, value])).toEqual([
+      ['function', 'tasks:list'],
+      ['args', { userId: '1' }],
+      ['status', 'success'],
+      ['consumers', 0],
+      ['heldByKeepAlive', true],
+      ['lastUpdate', '1970-01-01T00:00:00.000Z'],
+    ])
+    expect(ok!.Result).toEqual([{ key: 'data', value: [1], editable: false }])
+
+    const failed = buildInspectorState(snapshot({ queries: [record({ status: 'error', data: undefined, error: new ConvexError({ code: 'NOT_FOUND' }) })] }), 'query:tasks:list|{}')
+    expect(failed!.Error!.map(({ key, value }) => [key, value])).toEqual([['message', expect.any(String)], ['data', { code: 'NOT_FOUND' }]])
+    expect(failed).not.toHaveProperty('Result')
+  })
+
+  it('returns nothing for unknown nodes', () => {
+    expect(buildInspectorState(snapshot(), 'query:gone')).toBeUndefined()
+    expect(buildInspectorState(snapshot(), 'other')).toBeUndefined()
+  })
+})
+
+describe('subscription registry', () => {
+  beforeEach(() => {
+    resetClients()
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.clearAllMocks()
+  })
+
+  function setup(keepAlive?: number): { harness: ReturnType<typeof createHarness>, context: ConvexRuntimeContext, mount: () => () => void } {
+    const harness = createHarness({ options: { url, keepAlive } })
+    const context = harness.app.runWithContext(() => inject(CONVEX_VUE_KEY)!)
+    const mount = (): (() => void) => {
+      const scope = effectScope(true)
+      scope.run(() => harness.app.runWithContext(() => useConvexQuery(queryRef, { userId: '1' })))
+      return () => scope.stop()
+    }
+    return { harness, context, mount }
+  }
+
+  it('counts consumers, records results and marks kept-alive queries', () => {
+    const { context, mount } = setup(1000)
+    const client = getLastRealtimeClient()
+    const unmountFirst = mount()
+    const unmountSecond = mount()
+
+    const [query] = readDevtoolsSnapshot(context).queries
+    expect(query).toMatchObject({ name: 'tasks:list', args: { userId: '1' }, consumers: 2, held: 0, status: 'pending' })
+
+    client.listeners[0]!.onResult([{ _id: 'a' }])
+    expect(query).toMatchObject({ status: 'success', data: [{ _id: 'a' }], updatedAt: expect.any(Number) })
+
+    unmountFirst()
+    unmountSecond()
+    expect(query).toMatchObject({ consumers: 0, held: 2 })
+    vi.advanceTimersByTime(1000)
+    expect(readDevtoolsSnapshot(context).queries).toEqual([])
+  })
+
+  it('drops a query as soon as its last consumer unmounts without keepAlive', () => {
+    const { context, mount } = setup()
+    mount()()
+    expect(context.registry.records.size).toBe(0)
+  })
+
+  it('reads auth claims but never the token', () => {
+    const { context } = setup()
+    const client = getLastRealtimeClient()
+    client.client.getCurrentAuthClaims.mockReturnValue({ token: 'secret.jwt.value', decoded: { iss: 'https://auth.example', exp: 2 } })
+
+    const { auth } = readDevtoolsSnapshot(context)
+    expect(auth).toEqual({ isLoading: false, isAuthenticated: false, provider: 'https://auth.example', tokenExpiresAt: 2000 })
+    expect(JSON.stringify(readDevtoolsSnapshot(context))).not.toContain('secret.jwt.value')
+  })
+
+  it('registers one inspector and refreshes it on changes', () => {
+    const { harness, context, mount } = setup()
+    const api = {
+      addInspector: vi.fn(),
+      on: { getInspectorTree: vi.fn(), getInspectorState: vi.fn() },
+      sendInspectorTree: vi.fn(),
+      sendInspectorState: vi.fn(),
+    }
+    devtools.setupDevtoolsPlugin.mockImplementation((_descriptor, setupFn) => setupFn(api))
+    setupConvexDevtools(harness.app, context)
+
+    expect(api.addInspector).toHaveBeenCalledWith(expect.objectContaining({ id: 'vue-convex', label: 'Convex' }))
+    const payload = { inspectorId: 'vue-convex', filter: '', rootNodes: [] as unknown[] }
+    mount()
+    api.on.getInspectorTree.mock.calls[0]![0](payload)
+    expect(payload.rootNodes).toHaveLength(3)
+
+    vi.advanceTimersByTime(100)
+    api.sendInspectorTree.mockClear()
+    emitConnectionState(getLastRealtimeClient(), { isWebSocketConnected: true })
+    vi.advanceTimersByTime(100)
+    expect(api.sendInspectorTree).toHaveBeenCalledTimes(1)
+  })
+})

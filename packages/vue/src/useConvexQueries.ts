@@ -1,11 +1,13 @@
 import type { FunctionArgs, FunctionReference, FunctionReturnType } from 'convex/server'
 import type { MaybeRefOrGetter, Ref } from 'vue'
+import type { ReleaseSubscription } from './internal/registry'
 import type { ConvexQueryError } from './useConvexQuery'
 import { computed, onScopeDispose, shallowReadonly, shallowRef, toValue, triggerRef, watch } from 'vue'
 import { queryKey } from './internal/hydration'
 import { normalizeError, useConvexRuntimeContext } from './internal/useConvexRuntimeContext'
 
 type QueryReference = FunctionReference<'query'>
+interface Subscription { key: string, unsubscribe?: ReleaseSubscription }
 
 export interface QueryEntry<Query extends QueryReference = QueryReference> {
   query: Query
@@ -27,10 +29,10 @@ export function useConvexQueries<T extends Record<string, QueryEntry>>(
   queries: MaybeRefOrGetter<T>,
   options: UseConvexQueriesOptions = {},
 ): UseConvexQueriesReturn<T> {
-  const { clientRef, releaseSubscription } = useConvexRuntimeContext()
+  const { clientRef, optionsRef, registry } = useConvexRuntimeContext()
   const data = shallowRef<Record<string, unknown>>({})
   const errors = shallowRef<Record<string, Error | null>>({})
-  const subscriptions = new Map<string, { key: string, unsubscribe?: () => void }>()
+  const subscriptions = new Map<string, Subscription>()
 
   const set = (name: string, value: unknown, error: Error | null): void => {
     data.value[name] = value
@@ -72,7 +74,7 @@ export function useConvexQueries<T extends Record<string, QueryEntry>>(
         continue
 
       const entry = current[name]!
-      const subscription: { key: string, unsubscribe?: () => void } = { key }
+      const subscription: Subscription = { key }
       subscriptions.set(name, subscription)
       const isCurrent = (): boolean => subscriptions.get(name) === subscription
 
@@ -84,7 +86,9 @@ export function useConvexQueries<T extends Record<string, QueryEntry>>(
       }
       else if (client) {
         try {
-          subscription.unsubscribe = client.onUpdate(
+          subscription.unsubscribe = registry.subscribe(
+            client,
+            key,
             entry.query,
             entry.args,
             value => isCurrent() && set(name, value, null),
@@ -101,10 +105,9 @@ export function useConvexQueries<T extends Record<string, QueryEntry>>(
 
   watch([keys, () => clientRef.value], ([, client], [, previousClient]) => sync(client !== previousClient), { immediate: true })
   onScopeDispose(() => {
-    for (const subscription of subscriptions.values()) {
-      if (subscription.unsubscribe)
-        releaseSubscription(subscription.unsubscribe, options.keepAlive)
-    }
+    const keepAlive = options.keepAlive ?? optionsRef.value.keepAlive
+    for (const subscription of subscriptions.values())
+      subscription.unsubscribe?.(keepAlive)
     subscriptions.clear()
   }, true)
 

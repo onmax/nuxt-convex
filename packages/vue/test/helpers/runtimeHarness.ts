@@ -17,7 +17,7 @@ export interface QueryListener {
 export interface MockRealtimeClient {
   action: ReturnType<typeof vi.fn>
   authListeners: Array<(isAuthenticated: boolean) => void>
-  client: { clearAuth: ReturnType<typeof vi.fn>, localQueryResult: ReturnType<typeof vi.fn> }
+  client: { clearAuth: ReturnType<typeof vi.fn>, getCurrentAuthClaims: ReturnType<typeof vi.fn>, localQueryResult: ReturnType<typeof vi.fn> }
   close: ReturnType<typeof vi.fn>
   connectionListeners: Array<(state: ConnectionState) => void>
   connectionState: ReturnType<typeof vi.fn>
@@ -54,6 +54,7 @@ vi.mock('convex/browser', async () => {
       authListeners,
       client: {
         clearAuth: vi.fn(),
+        getCurrentAuthClaims: vi.fn(() => undefined),
         localQueryResult: vi.fn(() => undefined),
       },
       close: vi.fn(),
