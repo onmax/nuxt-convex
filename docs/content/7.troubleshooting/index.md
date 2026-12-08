@@ -66,9 +66,15 @@ Add `--prod`, or use a production deploy key, for the production deployment.
 
 ## `npx convex dev` fails to bundle `better-auth/plugins/oidc-provider`
 
-**Cause:** `better-auth` 1.7 or later is installed. `@convex-dev/better-auth@0.12.5` needs 1.6.
+**Cause:** `@convex-dev/better-auth` 0.12 is installed next to `better-auth` 1.7. 0.12 imports a plugin 1.7 removed.
 
-**Fix:** pin `better-auth@1.6.33` and allow it in your peer rules. See [the version warning](/integrations/better-auth#install-the-tested-stack).
+**Fix:** upgrade to `@convex-dev/better-auth` 0.13.1 or later, which needs `better-auth` 1.7.25 or later, and drop any `better-auth` override or peer rule you added for 0.12. Redeploy Convex with code generation enabled to refresh the component bindings. See [Install](/integrations/better-auth#install).
+
+## Sign-in fails with "Invalid origin" through the proxy
+
+**Cause:** Better Auth did not match the browser's `Origin` against its trusted origins. For example, `http://127.0.0.1:3000` is a different origin from `http://localhost:3000`.
+
+**Fix:** set `SITE_URL` to the public app URL or add the app's origin to `trustedOrigins` in `convex/auth.ts`. A matching wildcard can pass Better Auth's browser origin check, but Convex needs an exact trusted origin to rewrite the upstream request URL. Adding a trusted origin does not change callbacks generated from a static `baseURL`. See [Set up Better Auth in Convex](/integrations/better-auth#set-up-better-auth-in-convex).
 
 ## "`convex.server` is deprecated"
 

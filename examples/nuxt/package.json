@@ -1,0 +1,18 @@
+{
+  "name": "nuxt-convex-starter",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "generate": "nuxt generate",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare"
+  },
+  "dependencies": {
+    "convex": "^1.48.0",
+    "nuxt": "^4.6.2",
+    "nuxt-convex": "^0.1.2",
+    "vue": "^3.5.44"
+  }
+}

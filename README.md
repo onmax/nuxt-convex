@@ -19,7 +19,15 @@
 
 ## Quick start (Nuxt)
 
-Install the module and Convex:
+Start from the template using the interactive Nuxt setup:
+
+```bash
+npm create nuxt@latest my-app -- -t gh:onmax/nuxt-convex/examples/nuxt
+```
+
+After installing dependencies, run `npx convex dev` and `npm run dev` in separate terminals, both from `my-app`.
+
+Or add it to an existing app. Install the module and Convex:
 
 ```bash
 pnpm add nuxt-convex convex
@@ -146,12 +154,23 @@ Both packages:
 - A Convex database provider for [Better Auth](https://nuxt-convex.onmax.me/integrations/better-auth), with an HTTP adapter at `nuxt-convex/better-auth`.
 - A Nuxt DevTools tab with your Convex dashboard.
 
+## AI agents
+
+Install the agent skill so your coding agent knows the nuxt-convex API:
+
+```bash
+npx skills add onmax/nuxt-convex --skill nuxt-convex
+```
+
+The docs also run an MCP server at `https://nuxt-convex.onmax.me/mcp`.
+
 ## Docs
 
 - [Getting started](https://nuxt-convex.onmax.me/getting-started): choose between the Nuxt and Vue packages
 - [Nuxt](https://nuxt-convex.onmax.me/nuxt): module setup, configuration, storage, and integrations
 - [Vue](https://nuxt-convex.onmax.me/vue): plugin setup, queries, mutations, pagination, auth, and the controller
 - [API reference](https://nuxt-convex.onmax.me/api-reference)
+- [Stability](STABILITY.md): the semver contract, supported versions and deprecation policy
 
 ## Develop
 
