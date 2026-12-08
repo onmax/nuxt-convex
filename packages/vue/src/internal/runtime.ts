@@ -80,6 +80,8 @@ export interface ConvexRuntimeContext {
   readHydrated: (key: string) => Settled | undefined
   /** Every open query subscription, for keep-alive and DevTools. */
   registry: SubscriptionRegistry
+  /** Replaces a client whose SDK cache can replay retained results even after unsubscribe. */
+  resetRetainedClient: () => boolean
 }
 
 export const CONVEX_VUE_KEY: InjectionKey<ConvexRuntimeContext> = Symbol('vue-convex')
@@ -119,6 +121,7 @@ export function createConvexRuntimeContext(initialOptions: ConvexVueOptions = {}
 
   let httpClient: ConvexHttpClient | undefined
   let authedHttpClient: Promise<ConvexHttpClient> | undefined
+  let canReadHydrated = true
   const serverQueries = new Map<string, Promise<Settled | undefined>>()
 
   const getHttpClient = (): ConvexHttpClient | undefined => {
@@ -173,18 +176,35 @@ export function createConvexRuntimeContext(initialOptions: ConvexVueOptions = {}
 
   const readHydrated: ConvexRuntimeContext['readHydrated'] = (key) => {
     const hydration = optionsRef.value.hydration
-    if (isServer || !hydration?.isHydrating())
+    if (isServer || !canReadHydrated || !hydration?.isHydrating())
       return undefined
     const entry = hydration.get(key)
     return entry ? decodeHydrated(entry) : undefined
   }
 
-  const registry = createSubscriptionRegistry(isServer)
+  const registry = createSubscriptionRegistry(() => clientRef.value)
 
   const closeClient = (): void => {
+    const client = clientRef.value
+    if (client)
+      canReadHydrated = false
     registry.flushHeld()
-    void clientRef.value?.close()
     clientRef.value = undefined
+    void client?.close()
+  }
+
+  const resetRetainedClient = (): boolean => {
+    const client = clientRef.value
+    const options = optionsRef.value
+    if (!client || !registry.hasRetainableQueries(client) || !hasUrl(options))
+      return false
+
+    const replacement = new ConvexClient(options.url, options.clientOptions)
+    canReadHydrated = false
+    registry.flushHeld()
+    clientRef.value = replacement
+    void client.close()
+    return true
   }
 
   const applyConnectedOptions = (nextOptions: ConnectableOptions): void => {
@@ -234,5 +254,6 @@ export function createConvexRuntimeContext(initialOptions: ConvexVueOptions = {}
     fetchServerQuery,
     readHydrated,
     registry,
+    resetRetainedClient,
   }
 }

@@ -5,16 +5,17 @@ import { setupDevtoolsPlugin } from '@vue/devtools-api'
 import { watch } from 'vue'
 import { buildInspectorState, buildInspectorTree } from './devtools-state'
 
-const INSPECTOR_ID = 'vue-convex'
+let nextInspectorId = 0
 
 export function readDevtoolsSnapshot(context: ConvexRuntimeContext): ConvexDevtoolsSnapshot {
-  const client = context.clientRef.value
+  const current = context.clientRef.value
+  const client = current?.disabled ? undefined : current
   // Only the issuer and expiry leave the token; the JWT itself is never shown.
-  const claims = client?.client.getCurrentAuthClaims()?.decoded
+  const claims = client?.client.getCurrentAuthClaims?.()?.decoded
   return {
     status: context.statusRef.value,
     url: context.optionsRef.value.url,
-    connection: client?.connectionState(),
+    connection: client?.connectionState?.(),
     auth: {
       ...context.authStateRef.value,
       provider: typeof claims?.iss === 'string' ? claims.iss : undefined,
@@ -26,42 +27,42 @@ export function readDevtoolsSnapshot(context: ConvexRuntimeContext): ConvexDevto
 
 /** Adds a "Convex" inspector to Vue DevTools. Development only: the plugin imports this lazily. */
 export function setupConvexDevtools(app: App, context: ConvexRuntimeContext): void {
+  const inspectorId = `vue-convex:${++nextInspectorId}`
   setupDevtoolsPlugin({
-    id: 'vue-convex',
+    id: inspectorId,
     label: 'Convex',
     packageName: 'vue-convex',
     homepage: 'https://nuxt-convex.onmax.me',
     app,
   }, (api) => {
     api.addInspector({
-      id: INSPECTOR_ID,
+      id: inspectorId,
       label: 'Convex',
       icon: 'cloud_sync',
       treeFilterPlaceholder: 'Filter queries',
     })
 
     api.on.getInspectorTree((payload) => {
-      if (payload.inspectorId === INSPECTOR_ID)
+      if (payload.app === app && payload.inspectorId === inspectorId)
         payload.rootNodes = buildInspectorTree(readDevtoolsSnapshot(context), payload.filter)
     })
     api.on.getInspectorState((payload) => {
-      if (payload.inspectorId !== INSPECTOR_ID)
+      if (payload.app !== app || payload.inspectorId !== inspectorId)
         return
       const state = buildInspectorState(readDevtoolsSnapshot(context), payload.nodeId)
       if (state)
         payload.state = state
     })
 
-    let scheduled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
     const refresh = (): void => {
-      if (scheduled)
+      if (timer !== undefined)
         return
-      scheduled = true
       // Batch bursts of query updates into one refresh.
-      setTimeout(() => {
-        scheduled = false
-        api.sendInspectorTree(INSPECTOR_ID)
-        api.sendInspectorState(INSPECTOR_ID)
+      timer = setTimeout(() => {
+        timer = undefined
+        api.sendInspectorTree(inspectorId)
+        api.sendInspectorState(inspectorId)
       }, 100)
     }
 
@@ -70,7 +71,7 @@ export function setupConvexDevtools(app: App, context: ConvexRuntimeContext): vo
       [context.statusRef, context.authStateRef, context.clientRef],
       ([, , client], _, onCleanup) => {
         refresh()
-        if (client)
+        if (client && !client.disabled && typeof client.subscribeToConnectionState === 'function')
           onCleanup(client.subscribeToConnectionState(refresh))
       },
       { immediate: true },
@@ -78,6 +79,7 @@ export function setupConvexDevtools(app: App, context: ConvexRuntimeContext): vo
     app.onUnmount(() => {
       stopRegistry()
       stopWatch()
+      clearTimeout(timer)
     })
   })
 }

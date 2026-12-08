@@ -1,9 +1,9 @@
 import type { MockRealtimeClient } from './helpers/runtimeHarness'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { effectScope } from 'vue'
-import { createHarness, getLastRealtimeClient, queryRef, resetClients, secondQueryRef } from './helpers/runtimeHarness'
+import { effectScope, nextTick } from 'vue'
+import { createHarness, emitAuthState, getLastRealtimeClient, queryRef, resetClients, secondQueryRef } from './helpers/runtimeHarness'
 
-const { useConvexQueries, useConvexQuery } = await import('../src/index')
+const { useConvexAuth, useConvexQueries, useConvexQuery } = await import('../src/index')
 
 const url = 'https://test.convex.cloud'
 
@@ -100,6 +100,47 @@ describe('keepAlive', () => {
     expect(client.listeners).toHaveLength(2)
     vi.advanceTimersByTime(500)
     expect(client.listeners).toHaveLength(0)
+  })
+
+  it.each(['sign-out', 'auth loss'] as const)('discards held and mounted results after %s', async (transition) => {
+    const harness = createHarness({ options: { url } })
+    const auth = mount(harness, () => useConvexAuth({ fetchToken: async () => 'first-token' }))
+    const client = getLastRealtimeClient()
+    emitAuthState(client, true)
+    const args = { userId: '1' }
+    const queries = { list: { query: queryRef, args } }
+    const previousResult = [{ _id: 'private-task' }]
+    const batch = mount(harness, () => useConvexQueries(queries, { keepAlive: 1000 }))
+    const oldListener = client.listeners[0]!
+    oldListener.onResult(previousResult)
+    expect(batch.state.data.value.list).toEqual(previousResult)
+    mount(harness, () => useConvexQueries(queries, { keepAlive: 1000 })).unmount()
+    expect(client.listeners).toHaveLength(2)
+    client.client.localQueryResult.mockReturnValue(previousResult)
+
+    if (transition === 'auth loss')
+      emitAuthState(client, false)
+    else
+      auth.unmount()
+
+    const single = mount(harness, () => useConvexQuery(queryRef, args))
+    oldListener.onResult(previousResult)
+    await nextTick()
+
+    const replacement = getLastRealtimeClient()
+    expect(replacement).not.toBe(client)
+    expect(client.close).toHaveBeenCalledOnce()
+    expect(client.listeners).toHaveLength(0)
+    expect(vi.getTimerCount()).toBe(0)
+    expect(single.state.status.value).toBe('pending')
+    expect(single.state.data.value).toBeUndefined()
+    expect(batch.state.data.value.list).toBeUndefined()
+
+    const nextResult = [{ _id: 'current-task' }]
+    for (const listener of replacement.listeners)
+      listener.onResult(nextResult)
+    expect(single.state.data.value).toEqual(nextResult)
+    expect(batch.state.data.value.list).toEqual(nextResult)
   })
 
   it('releases held subscriptions when the controller disconnects', () => {

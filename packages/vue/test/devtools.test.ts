@@ -3,7 +3,7 @@ import type { QueryRecord } from '../src/internal/registry'
 import type { ConvexRuntimeContext } from '../src/internal/runtime'
 import { ConvexError } from 'convex/values'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { effectScope, inject } from 'vue'
+import { effectScope, inject, nextTick } from 'vue'
 import { buildInspectorState, buildInspectorTree } from '../src/internal/devtools-state'
 import { createHarness, emitConnectionState, getLastRealtimeClient, queryRef, resetClients } from './helpers/runtimeHarness'
 
@@ -164,6 +164,29 @@ describe('subscription registry', () => {
     expect(context.registry.records.size).toBe(0)
   })
 
+  it('starts fresh for an already mounted query when the deployment changes', async () => {
+    const { harness, context, mount } = setup(1000)
+    const unmount = mount()
+    const oldClient = getLastRealtimeClient()
+    const oldListener = oldClient.listeners[0]!
+    oldListener.onResult([{ _id: 'old' }])
+    expect(readDevtoolsSnapshot(context).queries[0]).toMatchObject({ status: 'success' })
+
+    harness.controller.reconfigure({ url: 'https://other.convex.cloud' })
+    expect(readDevtoolsSnapshot(context).queries).toEqual([])
+    await nextTick()
+    oldListener.onResult([{ _id: 'late' }])
+
+    const { queries, url: deployment } = readDevtoolsSnapshot(context)
+    expect(deployment).toBe('https://other.convex.cloud')
+    expect(queries).toHaveLength(1)
+    expect(queries[0]).toMatchObject({ consumers: 1, held: 0, status: 'pending' })
+    expect(queries[0]!.data).toBeUndefined()
+    getLastRealtimeClient().listeners[0]!.onResult([{ _id: 'new' }])
+    expect(queries[0]).toMatchObject({ status: 'success', data: [{ _id: 'new' }] })
+    unmount()
+  })
+
   it('reads auth claims but never the token', () => {
     const { context } = setup()
     const client = getLastRealtimeClient()
@@ -174,8 +197,12 @@ describe('subscription registry', () => {
     expect(JSON.stringify(readDevtoolsSnapshot(context))).not.toContain('secret.jwt.value')
   })
 
-  it('registers one inspector and refreshes it on changes', () => {
-    const { harness, context, mount } = setup()
+  function mockInspectorApi(): {
+    addInspector: ReturnType<typeof vi.fn>
+    on: { getInspectorTree: ReturnType<typeof vi.fn>, getInspectorState: ReturnType<typeof vi.fn> }
+    sendInspectorTree: ReturnType<typeof vi.fn>
+    sendInspectorState: ReturnType<typeof vi.fn>
+  } {
     const api = {
       addInspector: vi.fn(),
       on: { getInspectorTree: vi.fn(), getInspectorState: vi.fn() },
@@ -183,18 +210,65 @@ describe('subscription registry', () => {
       sendInspectorState: vi.fn(),
     }
     devtools.setupDevtoolsPlugin.mockImplementation((_descriptor, setupFn) => setupFn(api))
+    return api
+  }
+
+  it.each(['legacy', 'disabled'])('keeps the inspector usable with a %s SDK client', (kind) => {
+    const { harness, context } = setup()
+    const client = getLastRealtimeClient()
+    if (kind === 'disabled') {
+      Object.defineProperty(client, 'disabled', { value: true })
+      Object.defineProperty(client, 'client', {
+        get() {
+          throw new Error('Client is disabled')
+        },
+      })
+      client.connectionState.mockImplementation(() => {
+        throw new Error('Client is disabled')
+      })
+    }
+    else {
+      Object.defineProperty(client.client, 'getCurrentAuthClaims', { value: undefined })
+      Object.defineProperty(client, 'connectionState', { value: undefined })
+      Object.defineProperty(client, 'subscribeToConnectionState', { value: undefined })
+    }
+    const api = mockInspectorApi()
     setupConvexDevtools(harness.app, context)
 
-    expect(api.addInspector).toHaveBeenCalledWith(expect.objectContaining({ id: 'vue-convex', label: 'Convex' }))
-    const payload = { inspectorId: 'vue-convex', filter: '', rootNodes: [] as unknown[] }
+    const inspectorId = api.addInspector.mock.calls[0]![0].id
+    const payload = { app: harness.app, inspectorId, nodeId: 'connection', state: undefined }
+    api.on.getInspectorState.mock.calls[0]![0](payload)
+    expect(payload.state).toMatchObject({ Controller: expect.any(Array) })
+    expect(payload.state).not.toHaveProperty('WebSocket')
+    expect(client.connectionListeners).toHaveLength(0)
+  })
+
+  it('registers distinct app inspectors and refreshes only its own inspector', () => {
+    const { harness, context, mount } = setup()
+    const api = mockInspectorApi()
+    setupConvexDevtools(harness.app, context)
+
+    const inspectorId = api.addInspector.mock.calls[0]![0].id
+    expect(api.addInspector).toHaveBeenCalledWith(expect.objectContaining({ label: 'Convex' }))
+    const payload = { app: harness.app, inspectorId, filter: '', rootNodes: [] as unknown[] }
+    const client = getLastRealtimeClient()
     mount()
     api.on.getInspectorTree.mock.calls[0]![0](payload)
     expect(payload.rootNodes).toHaveLength(3)
 
     vi.advanceTimersByTime(100)
     api.sendInspectorTree.mockClear()
-    emitConnectionState(getLastRealtimeClient(), { isWebSocketConnected: true })
+    const other = setup()
+    const otherApi = mockInspectorApi()
+    setupConvexDevtools(other.harness.app, other.context)
+    expect(otherApi.addInspector.mock.calls[0]![0].id).not.toBe(inspectorId)
+    const foreign = { ...payload, app: other.harness.app, rootNodes: [] }
+    api.on.getInspectorTree.mock.calls[0]![0](foreign)
+    expect(foreign.rootNodes).toEqual([])
+
+    emitConnectionState(client, { isWebSocketConnected: true })
     vi.advanceTimersByTime(100)
     expect(api.sendInspectorTree).toHaveBeenCalledTimes(1)
+    expect(api.sendInspectorTree).toHaveBeenCalledWith(inspectorId)
   })
 })

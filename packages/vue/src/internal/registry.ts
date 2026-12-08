@@ -33,15 +33,20 @@ export interface SubscriptionRegistry {
     args: Record<string, Value>,
     onResult: (value: unknown) => void,
     onError: (error: Error) => void,
+    keepAlive?: number | false,
   ) => ReleaseSubscription
   /** Ends held subscriptions now, e.g. before their client closes. */
   flushHeld: () => void
+  /** Whether the client may still cache a keep-alive query. */
+  hasRetainableQueries: (client: ConvexClient) => boolean
   /** Calls `listener` after every change. Returns a function that removes it. */
   onChange: (listener: () => void) => () => void
 }
 
-export function createSubscriptionRegistry(isServer: boolean): SubscriptionRegistry {
-  const records = new Map<string, QueryRecord>()
+export function createSubscriptionRegistry(getClient: () => ConvexClient | undefined): SubscriptionRegistry {
+  const clientRecords = new WeakMap<ConvexClient, Map<string, QueryRecord>>()
+  const emptyRecords: ReadonlyMap<string, QueryRecord> = new Map()
+  const retainableClients = new WeakSet<ConvexClient>()
   const listeners = new Set<() => void>()
   const held = new Map<() => void, ReturnType<typeof setTimeout>>()
 
@@ -50,13 +55,9 @@ export function createSubscriptionRegistry(isServer: boolean): SubscriptionRegis
       listener()
   }
 
-  const drop = (record: QueryRecord): void => {
-    if (record.consumers === 0 && record.held === 0)
-      records.delete(record.key)
-    notify()
-  }
-
-  const subscribe: SubscriptionRegistry['subscribe'] = (client, key, query, args, onResult, onError) => {
+  const subscribe: SubscriptionRegistry['subscribe'] = (client, key, query, args, onResult, onError, keepAlive) => {
+    const records = clientRecords.get(client) ?? new Map<string, QueryRecord>()
+    clientRecords.set(client, records)
     let record = records.get(key)
     if (!record) {
       record = { key, name: getFunctionName(query), args, consumers: 0, held: 0, status: 'pending' }
@@ -64,6 +65,15 @@ export function createSubscriptionRegistry(isServer: boolean): SubscriptionRegis
     }
     const current = record
     current.consumers++
+    if (keepAlive)
+      retainableClients.add(client)
+
+    const drop = (): void => {
+      if (current.consumers === 0 && current.held === 0)
+        records.delete(key)
+      if (getClient() === client)
+        notify()
+    }
 
     let unsubscribe: () => void
     try {
@@ -71,11 +81,15 @@ export function createSubscriptionRegistry(isServer: boolean): SubscriptionRegis
         query,
         args,
         (value) => {
+          if (getClient() !== client || records.get(key) !== current)
+            return
           Object.assign(current, { status: 'success', data: value, error: undefined, updatedAt: Date.now() })
           notify()
           onResult(value)
         },
         (error) => {
+          if (getClient() !== client || records.get(key) !== current)
+            return
           Object.assign(current, { status: 'error', data: undefined, error, updatedAt: Date.now() })
           notify()
           onError(error)
@@ -84,37 +98,42 @@ export function createSubscriptionRegistry(isServer: boolean): SubscriptionRegis
     }
     catch (error) {
       current.consumers--
-      drop(current)
+      drop()
       throw error
     }
     notify()
 
     let released = false
-    return (keepAlive) => {
+    return (delay) => {
       if (released)
         return
       released = true
       current.consumers--
-      if (!keepAlive || isServer) {
+      if (!delay || getClient() !== client) {
         unsubscribe()
-        drop(current)
+        drop()
         return
       }
+      retainableClients.add(client)
       current.held++
       const end = (): void => {
         held.delete(end)
         current.held--
         unsubscribe()
-        drop(current)
+        drop()
       }
-      held.set(end, setTimeout(end, keepAlive))
+      held.set(end, setTimeout(end, delay))
       notify()
     }
   }
 
   return {
-    records,
+    get records() {
+      const client = getClient()
+      return (client && clientRecords.get(client)) ?? emptyRecords
+    },
     subscribe,
+    hasRetainableQueries: client => retainableClients.has(client),
     flushHeld() {
       for (const [end, timer] of held) {
         clearTimeout(timer)

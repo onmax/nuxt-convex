@@ -76,7 +76,7 @@ export function useConvexQueries<T extends Record<string, QueryEntry>>(
       const entry = current[name]!
       const subscription: Subscription = { key }
       subscriptions.set(name, subscription)
-      const isCurrent = (): boolean => subscriptions.get(name) === subscription
+      const isCurrent = (): boolean => subscriptions.get(name) === subscription && client === clientRef.value
 
       if (entry.args === 'skip') {
         set(name, undefined, null)
@@ -85,6 +85,8 @@ export function useConvexQueries<T extends Record<string, QueryEntry>>(
         set(name, undefined, new Error(key.slice('error|'.length)))
       }
       else if (client) {
+        if (clientChanged && previous)
+          set(name, undefined, null)
         try {
           subscription.unsubscribe = registry.subscribe(
             client,
@@ -93,11 +95,15 @@ export function useConvexQueries<T extends Record<string, QueryEntry>>(
             entry.args,
             value => isCurrent() && set(name, value, null),
             error => isCurrent() && set(name, undefined, normalizeError(error)),
+            options.keepAlive ?? optionsRef.value.keepAlive,
           )
         }
         catch (error) {
           set(name, undefined, normalizeError(error))
         }
+      }
+      else if (previous) {
+        set(name, undefined, null)
       }
       previous?.unsubscribe?.()
     }
