@@ -58,6 +58,7 @@ describe('nuxt-convex', () => {
       ssr: true,
       storage: true,
       r2: false,
+      keepAlive: 0,
       clientOptions: { verbose: true },
       auth: { provider: 'better-auth', basePath: '/api/auth', proxy: true },
     })

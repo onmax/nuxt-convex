@@ -26,24 +26,31 @@ export function tokenSource(fetchToken: AuthTokenFetcher): ConvexAuthSource {
  */
 export function bindConvexAuth(context: ConvexRuntimeContext, source: ConvexAuthSource): void {
   const { clientRef, authStateRef } = context
+  context.resetRetainedClient()
   // With an SSR snapshot, keep it until the client confirms, so hydrated UI doesn't flip to loading.
   let keepSnapshot = !!context.initialAuth
+  let boundSession: { hasSession: boolean, id: string | null | undefined } | undefined
 
   watch([
     () => clientRef.value,
     () => source.session().isLoading,
     () => source.session().isAuthenticated,
     () => source.sessionId?.(),
-  ], ([client, isLoading, hasSession], _, onCleanup) => {
+  ], ([client, isLoading, hasSession, sessionId], [previousClient], onCleanup) => {
     if (!client) {
       authStateRef.value = { ...DISCONNECTED_AUTH_STATE }
       return
     }
+    const changedIdentity = boundSession && (hasSession !== boundSession.hasSession || sessionId !== boundSession.id)
+    const lostSnapshot = keepSnapshot && context.initialAuth?.isAuthenticated && !hasSession
+    if (!isLoading && client === previousClient && (changedIdentity || lostSnapshot) && context.resetRetainedClient())
+      return
     if (!keepSnapshot)
       authStateRef.value = { isLoading: true, isAuthenticated: false }
     if (isLoading)
       return
     keepSnapshot = false
+    boundSession = { hasSession, id: sessionId }
     if (!hasSession) {
       if (!client.disabled)
         client.client.clearAuth()
@@ -54,18 +61,22 @@ export function bindConvexAuth(context: ConvexRuntimeContext, source: ConvexAuth
     }
 
     let isActive = true
-    client.setAuth(source.fetchToken, (isAuthenticated) => {
-      if (isActive)
-        authStateRef.value = { isLoading: false, isAuthenticated }
-    })
     onCleanup(() => {
       isActive = false
+    })
+    client.setAuth(source.fetchToken, (isAuthenticated) => {
+      if (!isActive)
+        return
+      const lostAuth = authStateRef.value.isAuthenticated && !isAuthenticated
+      if (lostAuth && context.resetRetainedClient())
+        return
+      authStateRef.value = { isLoading: false, isAuthenticated }
     })
   }, { flush: 'sync', immediate: true })
 
   onScopeDispose(() => {
     const client = clientRef.value
-    if (client && !client.disabled)
+    if (client && !client.disabled && !context.resetRetainedClient())
       client.client.clearAuth()
     authStateRef.value = { ...DISCONNECTED_AUTH_STATE }
   }, true)

@@ -3,7 +3,7 @@ import type { MockRealtimeClient } from './helpers/runtimeHarness'
 import { InMemoryStorage } from '@convex-dev/auth/browser'
 import { getFunctionName, makeFunctionReference } from 'convex/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp } from 'vue'
+import { createApp, effectScope } from 'vue'
 import {
   emitAuthState,
   getLastRealtimeClient,
@@ -14,7 +14,7 @@ import {
 
 // After the harness, so the sources load its `convex/browser` mock
 const { convexVueAuth, useConvexAuthActions } = await import('../src/auth')
-const { convexVue, useConvexAuth } = await import('../src/index')
+const { convexVue, useConvexAuth, useConvexQuery } = await import('../src/index')
 
 const URL_ = 'https://test.convex.cloud'
 const api = {
@@ -181,6 +181,48 @@ describe('convexVueAuth', () => {
 
     expect(auth.isAuthenticated.value).toBe(false)
     expect(client.client.clearAuth).toHaveBeenCalled()
+  })
+
+  it.each(['sign-out', 'session replacement'] as const)('discards held query results on %s', async (transition) => {
+    const { actions, app, client } = setup()
+    app.mount(document.createElement('div'))
+    const page = effectScope()
+    const nextPage = effectScope()
+    const query = makeFunctionReference<'query', Record<string, never>, string>('test:privateResult')
+    const signIn = async (sequence: number) => {
+      const token = accessToken(`session-${sequence}`, sequence)
+      client.mutation.mockResolvedValueOnce({ status: 'complete', tokens: { ...bundle(sequence), accessToken: token } })
+      await actions.signIn(api.signInWithEmailPassword, { email: 'a@b.c', password: 'secret' })
+    }
+
+    try {
+      await flush()
+      await signIn(1)
+      confirm(client)
+      page.run(() => app.runWithContext(() => useConvexQuery(query, {}, { keepAlive: 1000 })))
+      page.stop()
+      expect(client.listeners.some(listener => listener.name === 'test:privateResult')).toBe(true)
+      client.client.localQueryResult.mockReturnValue('previous session result')
+
+      if (transition === 'sign-out')
+        await actions.signOut()
+      else
+        await signIn(2)
+
+      const replacement = getLastRealtimeClient()
+      expect(replacement).not.toBe(client)
+      expect(client.close).toHaveBeenCalledOnce()
+      expect(client.listeners.some(listener => listener.name === 'test:privateResult')).toBe(false)
+      const result = nextPage.run(() => app.runWithContext(() => useConvexQuery(query)))!
+      expect(result.data.value).toBeUndefined()
+      if (transition === 'session replacement')
+        await expect(replacement.setAuth.mock.lastCall![0]({ forceRefreshToken: false })).resolves.toBe(accessToken('session-2', 2))
+    }
+    finally {
+      page.stop()
+      nextPage.stop()
+      app.unmount()
+    }
   })
 
   it('signs out: revokes the refresh token, clears storage and the client', async () => {

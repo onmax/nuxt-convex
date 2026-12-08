@@ -67,10 +67,23 @@ export interface ConvexConfig {
   storage?: boolean
   /** Enable Cloudflare R2 integration */
   r2?: boolean
+  /**
+   * Milliseconds to keep a query subscribed after its last component unmounts, so navigating back
+   * renders the cached result without a pending state. Held queries keep running on the server.
+   * Each query can override it with its `keepAlive` option.
+   * @default false
+   */
+  keepAlive?: number | false
   /** Options passed to the browser `ConvexClient` */
   clientOptions?: ConvexClientConfig
   /** Authentication integration. `false` disables the built-in provider, proxy and client plugin. */
   auth?: boolean | ConvexAuthConfig
+  /**
+   * With `nuxt-security` 2.7.0 or later, add the Convex origins to its Content-Security-Policy
+   * (`connect-src`, and `img-src` / `media-src` with `storage`). `false` leaves the policy untouched.
+   * @default true
+   */
+  csp?: boolean
   /**
    * Add a Convex tab to Nuxt DevTools
    * @default true

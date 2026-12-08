@@ -18,6 +18,8 @@ export const convexPublicRuntimeConfigSchema = v.object({
   ssr: v.boolean(),
   storage: v.boolean(),
   r2: v.boolean(),
+  /** `0` is off */
+  keepAlive: v.number(),
   clientOptions: v.object({
     verbose: v.optional(v.boolean()),
     unsavedChangesWarning: v.optional(v.boolean()),

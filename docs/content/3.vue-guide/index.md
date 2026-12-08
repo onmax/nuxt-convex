@@ -60,6 +60,16 @@ Connect later, reconfigure the runtime, or work with the raw clients.
 :::
 ::
 
+## DevTools
+
+In development, `convexVue` adds a **Convex** inspector to [Vue DevTools](https://devtools.vuejs.org). It has three nodes:
+
+- **Connection**: the controller status, the deployment URL, and the fields of the client's `connectionState()` when available.
+- **Auth**: `isLoading`, `isAuthenticated`, and the issuer and expiry of the current token when available. The token itself is never shown.
+- **Queries**: one entry per distinct query and args subscribed through `useConvexQuery` or `useConvexQueries`, with its status, number of mounted consumers, last update, and whether [`keepAlive`](/api-reference/use-convex-query#keepalive) is holding it. Select one to see its data or error. `useConvexPaginatedQuery` and direct SDK subscriptions are not tracked.
+
+The inspector is imported only when `process.env.NODE_ENV` isn't `'production'`, so production builds leave it out.
+
 ## Related sections
 
 - Read [Convex Patterns](/convex-patterns) for the backend model behind these guides
