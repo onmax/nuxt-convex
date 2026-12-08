@@ -170,6 +170,7 @@ The docs also run an MCP server at `https://nuxt-convex.onmax.me/mcp`.
 - [Nuxt](https://nuxt-convex.onmax.me/nuxt): module setup, configuration, storage, and integrations
 - [Vue](https://nuxt-convex.onmax.me/vue): plugin setup, queries, mutations, pagination, auth, and the controller
 - [API reference](https://nuxt-convex.onmax.me/api-reference)
+- [Stability](STABILITY.md): the semver contract, supported versions and deprecation policy
 
 ## Develop
 
