@@ -2,14 +2,21 @@ import type { ConvexCspConfig } from '../../utils/csp'
 import { useRuntimeConfig } from 'nuxt/server'
 import { addConvexCspOrigins } from '../../utils/csp'
 
-type CspRoutes = Parameters<typeof addConvexCspOrigins>[0]
+type Csp = Parameters<typeof addConvexCspOrigins>[0]
+interface RenderContext {
+  event: {
+    context: {
+      security?: { rules?: { headers?: false | { contentSecurityPolicy?: Csp } } }
+    }
+  }
+}
 
-// Registered only when `nuxt-security` is installed. It reads the URL at runtime, so
-// `NUXT_PUBLIC_CONVEX_URL` overrides are covered too. A Nitro plugin is its default export,
-// which Nitro calls with the app.
-export default (nitroApp: { hooks: { hook: (name: string, fn: (routes: CspRoutes) => void) => void } }): void => {
-  nitroApp.hooks.hook('nuxt-security:routeRules', (routes) => {
-    // SAFETY: the module writes `public.convex`; it's absent only outside a nuxt-convex app.
-    addConvexCspOrigins(routes, useRuntimeConfig().public.convex as ConvexCspConfig)
+/** Extend Nuxt Security's request-local merged rules before it renders the CSP header and prerendered meta tag. */
+export default (nitroApp: { hooks: { hook: (name: string, fn: (response: unknown, context: RenderContext) => void) => void } }): void => {
+  const config = useRuntimeConfig().public.convex as ConvexCspConfig
+  nitroApp.hooks.hook('render:response', (_, { event }) => {
+    const headers = event.context.security?.rules?.headers
+    if (headers)
+      addConvexCspOrigins(headers.contentSecurityPolicy, config)
   })
 }

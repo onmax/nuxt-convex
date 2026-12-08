@@ -1,9 +1,5 @@
 type CspDirectives = Record<string, string | string[] | boolean>
 
-interface CspRoute {
-  headers?: false | { contentSecurityPolicy?: false | CspDirectives }
-}
-
 export interface ConvexCspConfig {
   url?: string
   siteUrl?: string
@@ -48,23 +44,17 @@ function toSources(value: string | string[] | boolean | undefined): string[] | u
 function append(csp: CspDirectives, directive: string, origins: string[]): void {
   if (!origins.length || csp[directive] === true)
     return
-  // An absent directive falls back to `default-src`, so start from it instead of narrowing the policy
-  const current = toSources(csp[directive]) ?? toSources(csp['default-src']) ?? ['\'self\'']
-  csp[directive] = [...new Set([...current, ...origins])]
+  const current = toSources(csp[directive]) ?? toSources(csp['default-src'])
+  if (current)
+    csp[directive] = [...new Set([...current, ...origins])]
 }
 
-/**
- * Add the Convex origins to every route whose Content-Security-Policy is an object.
- * Existing sources are kept, and `false` (CSP turned off) is left alone.
- */
-export function addConvexCspOrigins(routes: Record<string, CspRoute>, config: ConvexCspConfig): void {
+/** Extend a route's effective CSP without introducing restrictions on unrestricted sources. */
+export function addConvexCspOrigins(csp: CspDirectives | false | undefined, config: ConvexCspConfig): void {
+  if (!csp)
+    return
   const { connect, media } = resolveConvexCspOrigins(config)
-  for (const route of Object.values(routes)) {
-    const csp = route.headers && route.headers.contentSecurityPolicy
-    if (!csp)
-      continue
-    append(csp, 'connect-src', connect)
-    append(csp, 'img-src', media)
-    append(csp, 'media-src', media)
-  }
+  append(csp, 'connect-src', connect)
+  append(csp, 'img-src', media)
+  append(csp, 'media-src', media)
 }
