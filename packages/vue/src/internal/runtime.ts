@@ -23,6 +23,12 @@ export interface ConvexVueOptions {
   serverAuth?: ConvexServerAuth
   /** Auth state known before the client connects (e.g. from SSR), so auth-gated UI renders and hydrates without flipping. */
   initialAuth?: { isAuthenticated: boolean }
+  /**
+   * Milliseconds to keep a query subscribed after its last consumer unmounts, so a consumer that
+   * mounts again in that window (e.g. after navigating back) renders the cached result at once.
+   * Held queries keep running on the server. Client only. Defaults to `false`.
+   */
+  keepAlive?: number | false
 }
 
 export interface ResolvedConvexVueOptions extends ConvexVueOptions {
@@ -70,6 +76,11 @@ export interface ConvexRuntimeContext {
   fetchServerQuery: (key: string, query: FunctionReference<'query'>, args: Record<string, unknown>, anonymous: boolean) => Promise<Settled | undefined>
   /** Client only: returns the SSR result for `key` while the app is hydrating. */
   readHydrated: (key: string) => Settled | undefined
+  /**
+   * Client only: runs `release` after the query's keep-alive window (the plugin's `keepAlive`
+   * unless `keepAlive` overrides it), or now when it is off. Held releases run early when the client closes.
+   */
+  releaseSubscription: (release: () => void, keepAlive?: number | false) => void
 }
 
 export const CONVEX_VUE_KEY: InjectionKey<ConvexRuntimeContext> = Symbol('vue-convex')
@@ -169,7 +180,30 @@ export function createConvexRuntimeContext(initialOptions: ConvexVueOptions = {}
     return entry ? decodeHydrated(entry) : undefined
   }
 
+  const heldReleases = new Map<() => void, ReturnType<typeof setTimeout>>()
+
+  const releaseSubscription: ConvexRuntimeContext['releaseSubscription'] = (release, keepAlive) => {
+    const delay = keepAlive ?? optionsRef.value.keepAlive
+    if (!delay || isServer) {
+      release()
+      return
+    }
+    heldReleases.set(release, setTimeout(() => {
+      heldReleases.delete(release)
+      release()
+    }, delay))
+  }
+
+  const flushHeldReleases = (): void => {
+    for (const [release, timer] of heldReleases) {
+      clearTimeout(timer)
+      release()
+    }
+    heldReleases.clear()
+  }
+
   const closeClient = (): void => {
+    flushHeldReleases()
     void clientRef.value?.close()
     clientRef.value = undefined
   }
@@ -220,5 +254,6 @@ export function createConvexRuntimeContext(initialOptions: ConvexVueOptions = {}
     getHttpClient,
     fetchServerQuery,
     readHydrated,
+    releaseSubscription,
   }
 }

@@ -25,6 +25,12 @@ describe('resolveConvexOptions', () => {
     expect(resolveConvexOptions({ server: false, ssr: true }, { env: {} }).runtime.ssr).toBe(true)
   })
 
+  it('writes keepAlive as milliseconds, 0 when off', () => {
+    expect(resolveConvexOptions({}, { env: {} }).runtime.keepAlive).toBe(0)
+    expect(resolveConvexOptions({ keepAlive: 5000 }, { env: {} }).runtime.keepAlive).toBe(5000)
+    expect(resolveConvexOptions({ keepAlive: false }, { env: {} }).runtime.keepAlive).toBe(0)
+  })
+
   it('passes client options through', () => {
     expect(resolveConvexOptions({ clientOptions: { verbose: true, logger: false } }, { env: {} }).runtime.clientOptions).toEqual({ verbose: true, logger: false })
   })

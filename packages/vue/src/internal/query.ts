@@ -134,7 +134,8 @@ export function createQueryResource<Query extends QueryReference>(
     }, { immediate: true })
 
     onScopeDispose(() => {
-      unsubscribe?.()
+      if (unsubscribe)
+        context.releaseSubscription(unsubscribe, options.keepAlive)
       unsubscribe = undefined
       version++
       waiters.dispose()

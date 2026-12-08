@@ -17,11 +17,17 @@ export interface UseConvexQueriesReturn<T extends Record<string, QueryEntry> = R
   errors: Readonly<Ref<{ [K in keyof T]?: ConvexQueryError | null }>>
 }
 
+export interface UseConvexQueriesOptions {
+  /** Milliseconds to stay subscribed after the last consumer unmounts, or `false`. Defaults to the plugin's `keepAlive`. */
+  keepAlive?: number | false
+}
+
 /** Subscribes to a keyed set of queries. Client only: on the server every entry stays `undefined`. */
 export function useConvexQueries<T extends Record<string, QueryEntry>>(
   queries: MaybeRefOrGetter<T>,
+  options: UseConvexQueriesOptions = {},
 ): UseConvexQueriesReturn<T> {
-  const { clientRef } = useConvexRuntimeContext()
+  const { clientRef, releaseSubscription } = useConvexRuntimeContext()
   const data = shallowRef<Record<string, unknown>>({})
   const errors = shallowRef<Record<string, Error | null>>({})
   const subscriptions = new Map<string, { key: string, unsubscribe?: () => void }>()
@@ -95,8 +101,10 @@ export function useConvexQueries<T extends Record<string, QueryEntry>>(
 
   watch([keys, () => clientRef.value], ([, client], [, previousClient]) => sync(client !== previousClient), { immediate: true })
   onScopeDispose(() => {
-    for (const subscription of subscriptions.values())
-      subscription.unsubscribe?.()
+    for (const subscription of subscriptions.values()) {
+      if (subscription.unsubscribe)
+        releaseSubscription(subscription.unsubscribe, options.keepAlive)
+    }
     subscriptions.clear()
   }, true)
 

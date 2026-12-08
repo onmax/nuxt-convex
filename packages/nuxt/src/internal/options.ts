@@ -32,6 +32,7 @@ export function resolveConvexOptions(options: ConvexConfig, ctx: ResolveConvexOp
       ssr: options.ssr ?? options.server ?? true,
       storage: Boolean(options.storage),
       r2: Boolean(options.r2),
+      keepAlive: options.keepAlive || 0,
       clientOptions: { ...options.clientOptions },
       auth: resolveAuth(options.auth, ctx.betterAuth),
     },

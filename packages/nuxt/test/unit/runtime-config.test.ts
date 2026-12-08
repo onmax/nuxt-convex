@@ -50,6 +50,8 @@ describe('runtime config schema', () => {
       { clientOptions: { verbose: true, logger: false, authRefreshTokenLeewaySeconds: 30 } },
       { auth: { provider: 'better-auth', basePath: '/auth', proxy: false } },
       { auth: false },
+      { keepAlive: 30_000 },
+      { keepAlive: false },
     ]
     for (const options of configs)
       expect(v.safeParse(convexPublicRuntimeConfigSchema, resolveConvexOptions(options, { env: {} }).runtime).issues).toBeUndefined()
