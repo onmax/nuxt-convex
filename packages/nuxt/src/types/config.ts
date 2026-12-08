@@ -20,10 +20,11 @@ export interface ConvexAuthConfig {
   /**
    * Built-in token provider used for SSR, the server helpers and the browser client.
    * `'better-auth'` exchanges the Better Auth session cookie for a Convex JWT (`@convex-dev/better-auth`).
+   * `'clerk'` asks the Clerk session (`@clerk/nuxt`) for a Convex JWT.
    * With `false`, supply tokens through the `convex:token` server hook.
-   * @default 'better-auth' when `@nuxtjs/better-auth` is installed, otherwise `false`
+   * @default 'better-auth' when `@nuxtjs/better-auth` is installed, else 'clerk' when `@clerk/nuxt` is, otherwise `false`
    */
-  provider?: 'better-auth' | false
+  provider?: 'better-auth' | 'clerk' | false
   /**
    * Better Auth base path. The Convex token is read from `<basePath>/convex/token`.
    * @default '/api/auth'
@@ -34,6 +35,11 @@ export interface ConvexAuthConfig {
    * @default true with the better-auth provider, unless `@nuxtjs/better-auth` runs its own server (`auth.clientOnly: false`)
    */
   proxy?: boolean
+  /**
+   * Clerk JWT template the Convex token is issued from. Skipped when Clerk's Convex integration already issues session tokens for Convex.
+   * @default 'convex'
+   */
+  jwtTemplate?: string
 }
 
 export interface ConvexConfig {

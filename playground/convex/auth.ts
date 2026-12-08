@@ -1,5 +1,5 @@
 /* eslint-disable node/prefer-global/process */
-import type { GenericCtx } from '@convex-dev/better-auth'
+import type { CreateAuth } from '@convex-dev/better-auth'
 import type { DataModel } from './_generated/dataModel'
 import { createClient } from '@convex-dev/better-auth'
 import { convex } from '@convex-dev/better-auth/plugins'
@@ -13,16 +13,14 @@ const siteUrl = getPlaygroundSiteUrl()
 const enableGitHubAuth = isGitHubAuthEnabled()
 const useSecureCookies = siteUrl.startsWith('https://')
 
-export const authComponent = createClient<DataModel>(components.betterAuth, {
-  cors: { allowedOrigins: [siteUrl] },
-})
+export const authComponent = createClient<DataModel>(components.betterAuth)
 
-export function createAuth(ctx: GenericCtx<DataModel>): ReturnType<typeof betterAuth> {
+export const createAuth: CreateAuth<DataModel> = (ctx) => {
   return betterAuth({
     // Requests reach Convex through the Nuxt app's /api/auth proxy, so the app is the public URL
     baseURL: siteUrl,
     trustedOrigins: [siteUrl],
-    useSecureCookies,
+    advanced: { useSecureCookies },
     database: authComponent.adapter(ctx),
     emailAndPassword: { enabled: true, requireEmailVerification: false },
     socialProviders: enableGitHubAuth
