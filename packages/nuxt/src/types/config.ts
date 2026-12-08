@@ -66,6 +66,12 @@ export interface ConvexConfig {
   /** Authentication integration. `false` disables the built-in provider, proxy and client plugin. */
   auth?: boolean | ConvexAuthConfig
   /**
+   * With `nuxt-security` installed, add the Convex origins to its Content-Security-Policy
+   * (`connect-src`, and `img-src` / `media-src` with `storage`). `false` leaves the policy untouched.
+   * @default true
+   */
+  csp?: boolean
+  /**
    * Add a Convex tab to Nuxt DevTools
    * @default true
    */

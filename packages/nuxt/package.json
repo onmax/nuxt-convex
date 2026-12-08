@@ -75,6 +75,7 @@
   },
   "devDependencies": {
     "@nuxtjs/better-auth": "catalog:playground",
+    "nuxt-security": "catalog:test",
     "ofetch": "catalog:",
     "ufo": "catalog:",
     "yaml": "catalog:"

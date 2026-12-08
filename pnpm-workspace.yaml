@@ -97,6 +97,7 @@ catalogs:
     '@nuxt/test-utils': ^4.3.4
     '@vue/test-utils': ^2.5.1
     jsdom: ^30.1.3
+    nuxt-security: ^2.7.0
     vitest: ^5.0.5
     vitest-package-exports: ^1.2.0
   types:

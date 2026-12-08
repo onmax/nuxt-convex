@@ -5,7 +5,7 @@ import type { ConvexConfig } from './types/config'
 import { existsSync, watch } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import process from 'node:process'
-import { addComponent, addImports, addPlugin, addServerHandler, addServerImports, addTemplate, addTypeTemplate, createResolver, defineNuxtModule, getNitroVersion, hasNuxtModule, resolveModule, updateTemplates } from '@nuxt/kit'
+import { addComponent, addImports, addPlugin, addServerHandler, addServerImports, addServerPlugin, addTemplate, addTypeTemplate, createResolver, defineNuxtModule, getNitroVersion, hasNuxtModule, resolveModule, updateTemplates } from '@nuxt/kit'
 import { consola } from 'consola'
 import { defu } from 'defu'
 import { join } from 'pathe'
@@ -108,6 +108,14 @@ const module: NuxtModule<ConvexConfig> = defineNuxtModule<ConvexConfig>({
     }
     else {
       setupStorageRuntimeFallback(nuxt)
+    }
+
+    // After every module ran, so `nuxt-security` is found wherever it sits in `modules`
+    if (config.csp) {
+      nuxt.hook('modules:done', () => {
+        if (hasNuxtModule('nuxt-security', nuxt))
+          addServerPlugin(resolve('./runtime/server/plugins/security-csp'))
+      })
     }
 
     if (config.runtime.r2)
