@@ -18,7 +18,7 @@ async function submit() {
     <h1>Tasks</h1>
     <form @submit.prevent="submit">
       <input v-model="text" placeholder="New task">
-      <button :disabled="isPending">
+      <button type="submit" :disabled="isPending">
         Add
       </button>
     </form>
