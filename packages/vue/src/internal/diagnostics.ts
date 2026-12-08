@@ -44,6 +44,10 @@ export const errors = process.env.NODE_ENV === 'production'
           why: 'Uploads are only available on the client.',
           fix: 'Call upload() from an event handler or onMounted(), not during server rendering.',
         },
+        VUE_CONVEX_R0010: {
+          why: 'Convex Auth is not installed on this app.',
+          fix: 'Install convexVueAuth from vue-convex/auth after convexVue: app.use(convexVueAuth, { api: api.auth }).',
+        },
       },
     })
 

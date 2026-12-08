@@ -37,7 +37,7 @@ describe('docs contract', () => {
     const codes = [moduleErrors, moduleWarnings, runtimeErrors, runtimeWarnings, authWarnings, vueErrors, vueWarnings].flatMap(catalog => Object.keys(catalog))
     const index = read('docs/content/8.errors/index.md')
 
-    expect(codes).toHaveLength(24)
+    expect(codes).toHaveLength(25)
     expect(new Set(codes).size).toBe(codes.length)
     for (const code of codes) {
       const slug = code.toLowerCase().replaceAll('_', '-')

@@ -67,6 +67,7 @@ catalogs:
     tsdown: ^0.23.2
     typescript: ^6.0.3
   convex:
+    '@convex-dev/auth': ^2.1.0
     '@convex-dev/better-auth': ^0.12.5
     '@convex-dev/r2': ^0.10.4
     convex: ^1.48.0

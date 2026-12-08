@@ -8,6 +8,7 @@ describe('vue-convex exports', async () => {
   it('matches the intended entrypoint surface', async () => {
     const rootExports = await import('../dist/index.mjs')
     const advancedExports = await import('../dist/advanced.mjs')
+    const authExports = await import('../dist/auth.mjs')
     const storageExports = await import('../dist/storage.mjs')
 
     expect(Object.keys(rootExports).sort()).toEqual([
@@ -33,6 +34,10 @@ describe('vue-convex exports', async () => {
       'useConvexClient',
       'useConvexController',
       'useConvexHttpClient',
+    ])
+    expect(Object.keys(authExports).sort()).toEqual([
+      'convexVueAuth',
+      'useConvexAuthActions',
     ])
     expect(Object.keys(storageExports).sort()).toEqual([
       'convexVueStorage',
@@ -62,6 +67,7 @@ describe('vue-convex exports', async () => {
     expect(rootTypes).not.toContain('useConvexStorage')
     expect(rootTypes).not.toContain('useConvexUpload')
     expect(rootTypes).not.toContain('getHttpClient')
+    expect(rootTypes).not.toContain('@convex-dev/auth')
 
     expect(advancedTypes).not.toContain('CONVEX_VUE_KEY')
     expect(advancedTypes).not.toContain('ConvexRuntimeContext')

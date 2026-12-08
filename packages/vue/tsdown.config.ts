@@ -1,10 +1,13 @@
 import { defineConfig } from 'tsdown'
 
-export default defineConfig({
-  entry: ['src/index.ts', 'src/advanced.ts', 'src/storage.ts'],
-  format: ['esm', 'cjs'],
+const shared = {
   dts: true,
-  clean: true,
   deps: { alwaysBundle: ['nostics'] },
-  external: ['vue', 'convex', 'convex/browser', 'convex/server'],
-})
+  external: ['vue', 'convex', 'convex/browser', 'convex/server', /^@convex-dev\/auth/],
+}
+
+export default defineConfig([
+  { ...shared, entry: ['src/index.ts', 'src/advanced.ts', 'src/storage.ts'], format: ['esm', 'cjs'], clean: true },
+  // @convex-dev/auth is ESM-only, so this entry is too
+  { ...shared, entry: ['src/auth.ts'], format: ['esm'] },
+])
