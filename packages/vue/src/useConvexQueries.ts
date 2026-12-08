@@ -1,3 +1,4 @@
+import type { ConvexClient } from 'convex/browser'
 import type { FunctionArgs, FunctionReference, FunctionReturnType } from 'convex/server'
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import type { ConvexQueryError } from './useConvexQuery'
@@ -27,10 +28,10 @@ export function useConvexQueries<T extends Record<string, QueryEntry>>(
   queries: MaybeRefOrGetter<T>,
   options: UseConvexQueriesOptions = {},
 ): UseConvexQueriesReturn<T> {
-  const { clientRef, releaseSubscription } = useConvexRuntimeContext()
+  const { clientRef, releaseSubscription, trackRetainableClient } = useConvexRuntimeContext()
   const data = shallowRef<Record<string, unknown>>({})
   const errors = shallowRef<Record<string, Error | null>>({})
-  const subscriptions = new Map<string, { key: string, unsubscribe?: () => void }>()
+  const subscriptions = new Map<string, { key: string, client?: ConvexClient, unsubscribe?: () => void }>()
 
   const set = (name: string, value: unknown, error: Error | null): void => {
     data.value[name] = value
@@ -72,9 +73,11 @@ export function useConvexQueries<T extends Record<string, QueryEntry>>(
         continue
 
       const entry = current[name]!
-      const subscription: { key: string, unsubscribe?: () => void } = { key }
+      const subscription: { key: string, client?: ConvexClient, unsubscribe?: () => void } = { key, client }
       subscriptions.set(name, subscription)
-      const isCurrent = (): boolean => subscriptions.get(name) === subscription
+      const isCurrent = (): boolean => subscriptions.get(name) === subscription && client === clientRef.value
+      if (clientChanged && previous)
+        set(name, undefined, null)
 
       if (entry.args === 'skip') {
         set(name, undefined, null)
@@ -83,6 +86,7 @@ export function useConvexQueries<T extends Record<string, QueryEntry>>(
         set(name, undefined, new Error(key.slice('error|'.length)))
       }
       else if (client) {
+        trackRetainableClient(client, options.keepAlive)
         try {
           subscription.unsubscribe = client.onUpdate(
             entry.query,
@@ -102,8 +106,8 @@ export function useConvexQueries<T extends Record<string, QueryEntry>>(
   watch([keys, () => clientRef.value], ([, client], [, previousClient]) => sync(client !== previousClient), { immediate: true })
   onScopeDispose(() => {
     for (const subscription of subscriptions.values()) {
-      if (subscription.unsubscribe)
-        releaseSubscription(subscription.unsubscribe, options.keepAlive)
+      if (subscription.unsubscribe && subscription.client)
+        releaseSubscription(subscription.client, subscription.unsubscribe, options.keepAlive)
     }
     subscriptions.clear()
   }, true)

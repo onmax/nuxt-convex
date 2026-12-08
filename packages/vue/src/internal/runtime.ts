@@ -80,7 +80,10 @@ export interface ConvexRuntimeContext {
    * Client only: runs `release` after the query's keep-alive window (the plugin's `keepAlive`
    * unless `keepAlive` overrides it), or now when it is off. Held releases run early when the client closes.
    */
-  releaseSubscription: (release: () => void, keepAlive?: number | false) => void
+  releaseSubscription: (client: ConvexClient, release: () => void, keepAlive?: number | false) => void
+  trackRetainableClient: (client: ConvexClient, keepAlive?: number | false) => void
+  /** Replaces a client whose SDK cache can replay retained results even after unsubscribe. */
+  resetRetainedClient: () => boolean
 }
 
 export const CONVEX_VUE_KEY: InjectionKey<ConvexRuntimeContext> = Symbol('vue-convex')
@@ -120,6 +123,7 @@ export function createConvexRuntimeContext(initialOptions: ConvexVueOptions = {}
 
   let httpClient: ConvexHttpClient | undefined
   let authedHttpClient: Promise<ConvexHttpClient> | undefined
+  let canReadHydrated = true
   const serverQueries = new Map<string, Promise<Settled | undefined>>()
 
   const getHttpClient = (): ConvexHttpClient | undefined => {
@@ -174,17 +178,23 @@ export function createConvexRuntimeContext(initialOptions: ConvexVueOptions = {}
 
   const readHydrated: ConvexRuntimeContext['readHydrated'] = (key) => {
     const hydration = optionsRef.value.hydration
-    if (isServer || !hydration?.isHydrating())
+    if (isServer || !canReadHydrated || !hydration?.isHydrating())
       return undefined
     const entry = hydration.get(key)
     return entry ? decodeHydrated(entry) : undefined
   }
 
   const heldReleases = new Map<() => void, ReturnType<typeof setTimeout>>()
+  const retainableClients = new WeakSet<ConvexClient>()
 
-  const releaseSubscription: ConvexRuntimeContext['releaseSubscription'] = (release, keepAlive) => {
+  const trackRetainableClient: ConvexRuntimeContext['trackRetainableClient'] = (client, keepAlive) => {
+    if (keepAlive ?? optionsRef.value.keepAlive)
+      retainableClients.add(client)
+  }
+
+  const releaseSubscription: ConvexRuntimeContext['releaseSubscription'] = (client, release, keepAlive) => {
     const delay = keepAlive ?? optionsRef.value.keepAlive
-    if (!delay || isServer) {
+    if (!delay || client !== clientRef.value) {
       release()
       return
     }
@@ -206,6 +216,20 @@ export function createConvexRuntimeContext(initialOptions: ConvexVueOptions = {}
     flushHeldReleases()
     void clientRef.value?.close()
     clientRef.value = undefined
+  }
+
+  const resetRetainedClient = (): boolean => {
+    const client = clientRef.value
+    const options = optionsRef.value
+    if (!client || !retainableClients.has(client) || !hasUrl(options))
+      return false
+
+    const nextClient = new ConvexClient(options.url, options.clientOptions)
+    canReadHydrated = false
+    flushHeldReleases()
+    void client.close()
+    clientRef.value = nextClient
+    return true
   }
 
   const applyConnectedOptions = (nextOptions: ConnectableOptions): void => {
@@ -255,5 +279,7 @@ export function createConvexRuntimeContext(initialOptions: ConvexVueOptions = {}
     fetchServerQuery,
     readHydrated,
     releaseSubscription,
+    trackRetainableClient,
+    resetRetainedClient,
   }
 }

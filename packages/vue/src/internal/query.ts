@@ -1,3 +1,4 @@
+import type { ConvexClient } from 'convex/browser'
 import type { FunctionReference, FunctionReturnType } from 'convex/server'
 import type { Value } from 'convex/values'
 import type { MaybeRefOrGetter } from 'vue'
@@ -68,6 +69,7 @@ export function createQueryResource<Query extends QueryReference>(
 
   function createClientReady(): () => Promise<void> {
     let unsubscribe: (() => void) | undefined
+    let subscribedClient: ConvexClient | undefined
     let version = 0
     let previousKey: string | undefined
 
@@ -86,9 +88,11 @@ export function createQueryResource<Query extends QueryReference>(
       const current = target.value
       const isFirstRun = previousKey === undefined
       const keyChanged = previousKey !== key
+      const clientChanged = subscribedClient !== client
       previousKey = key
       const stop = unsubscribe
       unsubscribe = undefined
+      subscribedClient = client
       const runVersion = ++version
 
       if (!('args' in current)) {
@@ -100,13 +104,13 @@ export function createQueryResource<Query extends QueryReference>(
         return
       }
 
-      if (keyChanged) {
+      if (keyChanged || clientChanged) {
         const seeded = (isFirstRun && context.readHydrated(key)) || readCache(current.args)
         if (seeded) {
           settle(seeded)
         }
         else {
-          if (!options.keepPreviousData) {
+          if (clientChanged || !options.keepPreviousData) {
             data.value = undefined
             error.value = null
           }
@@ -115,14 +119,16 @@ export function createQueryResource<Query extends QueryReference>(
       }
 
       if (client) {
+        context.trackRetainableClient(client, options.keepAlive)
         // A plain query reference takes the validated args; a generic `FunctionArgs<Query>` would not.
         const reference: QueryReference = toValue(query)
+        const isCurrent = (): boolean => runVersion === version && client === context.clientRef.value
         try {
           unsubscribe = client.onUpdate(
             reference,
             current.args,
-            value => runVersion === version && settle({ value }),
-            err => runVersion === version && settle({ error: normalizeError(err) }),
+            value => isCurrent() && settle({ value }),
+            err => isCurrent() && settle({ error: normalizeError(err) }),
           )
         }
         catch (err) {
@@ -134,10 +140,10 @@ export function createQueryResource<Query extends QueryReference>(
     }, { immediate: true })
 
     onScopeDispose(() => {
-      if (unsubscribe)
-        context.releaseSubscription(unsubscribe, options.keepAlive)
-      unsubscribe = undefined
       version++
+      if (unsubscribe && subscribedClient)
+        context.releaseSubscription(subscribedClient, unsubscribe, options.keepAlive)
+      unsubscribe = undefined
       waiters.dispose()
     }, true)
 
