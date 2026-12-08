@@ -7,19 +7,25 @@ import { buildInspectorState, buildInspectorTree } from './devtools-state'
 
 let nextInspectorId = 0
 
+function readAuthMetadata(client: ConvexRuntimeContext['clientRef']['value']): Pick<ConvexDevtoolsSnapshot['auth'], 'provider' | 'tokenExpiresAt'> {
+  const claims = client?.client.getCurrentAuthClaims?.()?.decoded
+  return {
+    provider: typeof claims?.iss === 'string' ? claims.iss : undefined,
+    tokenExpiresAt: typeof claims?.exp === 'number' ? claims.exp * 1000 : undefined,
+  }
+}
+
 export function readDevtoolsSnapshot(context: ConvexRuntimeContext): ConvexDevtoolsSnapshot {
   const current = context.clientRef.value
   const client = current?.disabled ? undefined : current
   // Only the issuer and expiry leave the token; the JWT itself is never shown.
-  const claims = client?.client.getCurrentAuthClaims?.()?.decoded
   return {
     status: context.statusRef.value,
     url: context.optionsRef.value.url,
     connection: client?.connectionState?.(),
     auth: {
       ...context.authStateRef.value,
-      provider: typeof claims?.iss === 'string' ? claims.iss : undefined,
-      tokenExpiresAt: typeof claims?.exp === 'number' ? claims.exp * 1000 : undefined,
+      ...readAuthMetadata(client),
     },
     queries: [...context.registry.records.values()],
   }
@@ -71,8 +77,20 @@ export function setupConvexDevtools(app: App, context: ConvexRuntimeContext): vo
       [context.statusRef, context.authStateRef, context.clientRef],
       ([, , client], _, onCleanup) => {
         refresh()
-        if (client && !client.disabled && typeof client.subscribeToConnectionState === 'function')
+        if (!client || client.disabled)
+          return
+        if (typeof client.subscribeToConnectionState === 'function')
           onCleanup(client.subscribeToConnectionState(refresh))
+        if (typeof client.client.addOnTransitionHandler === 'function') {
+          let previous = readAuthMetadata(client)
+          onCleanup(client.client.addOnTransitionHandler(() => {
+            const current = readAuthMetadata(client)
+            if (previous.provider !== current.provider || previous.tokenExpiresAt !== current.tokenExpiresAt) {
+              previous = current
+              refresh()
+            }
+          }))
+        }
       },
       { immediate: true },
     )

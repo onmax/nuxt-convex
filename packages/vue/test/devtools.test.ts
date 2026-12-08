@@ -243,6 +243,30 @@ describe('subscription registry', () => {
     expect(client.connectionListeners).toHaveLength(0)
   })
 
+  it('refreshes auth metadata on an SDK transition without a connection change', () => {
+    const { harness, context } = setup()
+    const api = mockInspectorApi()
+    const client = getLastRealtimeClient()
+    const unsubscribe = vi.fn()
+    const addOnTransitionHandler = vi.fn<(_callback: () => void) => () => void>(() => unsubscribe)
+    Object.assign(client.client, { addOnTransitionHandler })
+    client.client.getCurrentAuthClaims.mockReturnValue({ decoded: { exp: 2 } })
+    setupConvexDevtools(harness.app, context)
+    vi.advanceTimersByTime(100)
+    api.sendInspectorState.mockClear()
+
+    const transition = addOnTransitionHandler.mock.calls[0]![0]
+    transition()
+    vi.advanceTimersByTime(100)
+    expect(api.sendInspectorState).not.toHaveBeenCalled()
+
+    client.client.getCurrentAuthClaims.mockReturnValue({ decoded: { exp: 3 } })
+    transition()
+    vi.advanceTimersByTime(100)
+    expect(api.sendInspectorState).toHaveBeenCalledWith(api.addInspector.mock.calls[0]![0].id)
+    expect(readDevtoolsSnapshot(context).auth.tokenExpiresAt).toBe(3000)
+  })
+
   it('registers distinct app inspectors and refreshes only its own inspector', () => {
     const { harness, context, mount } = setup()
     const api = mockInspectorApi()

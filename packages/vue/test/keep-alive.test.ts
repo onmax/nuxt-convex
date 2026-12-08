@@ -1,9 +1,9 @@
 import type { MockRealtimeClient } from './helpers/runtimeHarness'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
-import { createHarness, emitAuthState, getLastRealtimeClient, queryRef, resetClients, secondQueryRef } from './helpers/runtimeHarness'
+import { actionRef, createHarness, emitAuthState, getLastRealtimeClient, mutationRef, queryRef, resetClients, secondQueryRef } from './helpers/runtimeHarness'
 
-const { useConvexAuth, useConvexQueries, useConvexQuery } = await import('../src/index')
+const { useConvexAction, useConvexAuth, useConvexMutation, useConvexQueries, useConvexQuery } = await import('../src/index')
 
 const url = 'https://test.convex.cloud'
 
@@ -141,6 +141,47 @@ describe('keepAlive', () => {
       listener.onResult(nextResult)
     expect(single.state.data.value).toEqual(nextResult)
     expect(batch.state.data.value.list).toEqual(nextResult)
+  })
+
+  it('rejects pending commands without retrying when sign-out retires their client', async () => {
+    const harness = createHarness({ options: { url, keepAlive: 1000 } })
+    const auth = mount(harness, () => useConvexAuth({ fetchToken: async () => 'first-token' }))
+    const client = getLastRealtimeClient()
+    emitAuthState(client, true)
+    mount(harness, () => useConvexQuery(queryRef, { userId: '1' })).unmount()
+
+    const action = harness.run(() => useConvexAction(actionRef))
+    const mutation = harness.run(() => useConvexMutation(mutationRef))
+    const lateAction = Promise.withResolvers<string>()
+    const lateMutation = Promise.withResolvers<string>()
+    client.action.mockReturnValue(lateAction.promise)
+    client.mutation.mockReturnValue(lateMutation.promise)
+
+    const settled = vi.fn()
+    const pending = [action.execute({ title: 'run' }), mutation.mutate({ title: 'save' })]
+    for (const command of pending)
+      void command.then(settled, settled)
+    expect(action.isPending.value).toBe(true)
+    expect(mutation.isPending.value).toBe(true)
+
+    auth.unmount()
+    await vi.advanceTimersByTimeAsync(0)
+    const replacement = getLastRealtimeClient()
+    expect(replacement).not.toBe(client)
+    expect(client.close).toHaveBeenCalledOnce()
+    expect(settled).toHaveBeenCalledTimes(2)
+    for (const command of pending)
+      await expect(command).rejects.toThrow('Convex client was closed before the command completed')
+    expect(action.isPending.value).toBe(false)
+    expect(mutation.isPending.value).toBe(false)
+    expect(replacement.action).not.toHaveBeenCalled()
+    expect(replacement.mutation).not.toHaveBeenCalled()
+
+    replacement.action.mockResolvedValue('new result')
+    lateAction.reject(new Error('late SDK error'))
+    lateMutation.resolve('old result')
+    await expect(action.execute({ title: 'new command' })).resolves.toBe('new result')
+    expect(action.error.value).toBeNull()
   })
 
   it('releases held subscriptions when the controller disconnects', () => {
