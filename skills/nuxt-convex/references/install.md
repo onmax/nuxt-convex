@@ -3,11 +3,12 @@
 ## New app from the starter
 
 ```bash
-npm create nuxt@latest my-app -- -t gh:onmax/nuxt-convex/examples/nuxt
-cd my-app && npm install
-npx convex dev   # terminal 1
-npm run dev      # terminal 2
+npm create --yes nuxt@latest my-app -- -t gh:onmax/nuxt-convex/examples/nuxt --packageManager npm --no-gitInit --no-install
+cd my-app
+npm install
 ```
+
+From `my-app`, start `npx convex dev` in one terminal. Convex may prompt for deployment setup. Once it is ready, run `npm run dev` from `my-app` in a second terminal.
 
 The starter has one `tasks` table, `convex/tasks.ts` (`list`, `add`) and a page using `await useConvexQuery` and `useConvexMutation`.
 
@@ -21,7 +22,7 @@ The starter has one `tasks` table, `convex/tasks.ts` (`list`, `add`) and a page 
 
 ## Verify
 
-The page shows `[]` for an empty table, and a document added in the Convex dashboard appears without a reload.
+Open the page in two tabs. A fresh deployment shows no tasks. Add a task in one tab and confirm it appears in both without reloading.
 
 ## Without a Convex account
 

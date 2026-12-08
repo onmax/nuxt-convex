@@ -5,7 +5,7 @@ description: Use when adding Convex to a Nuxt app or writing Convex queries, mut
 
 # nuxt-convex
 
-`nuxt-convex` is a Nuxt module for [Convex](https://convex.dev). A query awaited in a page runs on the server during SSR, then subscribes over WebSocket in the browser. The composables are auto-imported.
+`nuxt-convex` is a Nuxt module for [Convex](https://convex.dev). A query awaited in a page runs on the server during SSR, then subscribes over WebSocket in the browser. The main composables are auto-imported.
 
 Docs: https://nuxt-convex.onmax.me. Docs MCP server: https://nuxt-convex.onmax.me/mcp. Read the docs for any API detail not covered here; do not guess signatures.
 
@@ -53,7 +53,8 @@ const { mutate: addTask, isPending } = useConvexMutation(api.tasks.add)
 
 - `useConvexQuery(ref, args?, options?)` returns `data`, `error`, `status`. Args may be refs or getters; `'skip'` pauses it.
 - `useConvexMutation(ref)` returns `mutate`, `error`, `isPending`. `useConvexAction(ref)` returns `execute`.
-- `useConvexPaginatedQuery`, `useConvexQueries`, `useConvexConnectionState`, `useConvexClient` and the `<ConvexQuery>` / `<ConvexPaginatedQuery>` components are also auto-imported.
+- `useConvexPaginatedQuery`, `useConvexQueries`, `useConvexConnectionState` and the `<ConvexQuery>` / `<ConvexPaginatedQuery>` components are also auto-imported.
+- To access the raw client in browser code, explicitly `import { useConvexClient } from '#convex/advanced'`.
 
 ## SSR
 
@@ -62,12 +63,12 @@ const { mutate: addTask, isPending } = useConvexMutation(api.tasks.add)
 ## Auth
 
 - Better Auth: install `@nuxtjs/better-auth`, `@convex-dev/better-auth` and `better-auth`; the module exchanges the session cookie for a Convex JWT on the server. Pin versions as in https://nuxt-convex.onmax.me/integrations/better-auth.
-- Other providers (Clerk, Auth0, WorkOS): set `ctx.token` in the `convex:token` server hook and use `convex: { auth: { provider: false } }`. See https://nuxt-convex.onmax.me/nuxt-module/authenticated-ssr.
+- Other providers (Clerk, Auth0, WorkOS): use `convex: { auth: { provider: false } }` and set `ctx.token` in the `convex:token` hook for server requests. That hook does not authenticate the browser. Configure `useConvexAuth({ fetchToken })` once in a client plugin that depends on `nuxt-convex`. Return a Convex JWT from your provider (or a session-backed server endpoint), and return `null` when signed out. See https://nuxt-convex.onmax.me/nuxt-module/authenticated-ssr#browser-authenticate-the-realtime-client.
 - `useConvexAuth()`, `<ConvexAuthenticated>`, `<ConvexUnauthenticated>`, `<ConvexAuthLoading>` render by auth state. Server helpers: `getConvexToken`, `requireConvexAuth`, `serverConvexQuery` from `#convex/server`.
 
 ## File storage
 
-Set `convex: { storage: true }`. The module scaffolds `convex/_hub/storage.ts` once (every function requires a signed-in user) and auto-imports `useConvexStorage` and `useConvexUpload`. Store filenames and owners in your own table. See https://nuxt-convex.onmax.me/nuxt-module/file-storage. For Cloudflare R2 use `convex: { r2: true }` and `useConvexR2Upload`.
+Set `convex: { storage: true }`. The module scaffolds `convex/_hub/storage.ts` once and auto-imports `useConvexStorage` and `useConvexUpload`. The scaffold checks sign-in, not ownership. For private files, store the uploader and filename alongside each storage ID in your own table, and enforce ownership in the server-side `getUrl` and `remove` handlers before returning a URL or deleting a file. See https://nuxt-convex.onmax.me/nuxt-module/file-storage. For Cloudflare R2 use `convex: { r2: true }` and `useConvexR2Upload`.
 
 ## Rules
 

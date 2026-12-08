@@ -19,11 +19,13 @@
 
 ## Quick start (Nuxt)
 
-Start from the template:
+Start from the template using the interactive Nuxt setup:
 
 ```bash
 npm create nuxt@latest my-app -- -t gh:onmax/nuxt-convex/examples/nuxt
 ```
+
+After installing dependencies, run `npx convex dev` and `npm run dev` in separate terminals, both from `my-app`.
 
 Or add it to an existing app. Install the module and Convex:
 
