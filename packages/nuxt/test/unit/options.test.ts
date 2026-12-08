@@ -40,5 +40,7 @@ describe('resolveConvexOptions', () => {
     expect(auth({ auth: { proxy: false } }, { clientOnly: true }).proxy).toBe(false)
     expect(auth({ auth: false }, { clientOnly: true })).toEqual({ provider: 'none', basePath: '/api/auth', proxy: false })
     expect(auth({ auth: { provider: false, proxy: true } }, { clientOnly: true }).proxy).toBe(false)
+    expect(auth({ auth: { provider: 'convex-auth', proxy: true } }, { clientOnly: true })).toEqual({ provider: 'convex-auth', basePath: '/api/auth', proxy: false, signIn: [] })
+    expect(auth({ auth: { provider: 'convex-auth', signIn: ['auth:signInWithUsernamePassword'] } }).signIn).toEqual(['auth:signInWithUsernamePassword'])
   })
 })

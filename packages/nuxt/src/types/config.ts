@@ -20,15 +20,22 @@ export interface ConvexAuthConfig {
   /**
    * Built-in token provider used for SSR, the server helpers and the browser client.
    * `'better-auth'` exchanges the Better Auth session cookie for a Convex JWT (`@convex-dev/better-auth`).
+   * `'convex-auth'` keeps a Convex Auth (`@convex-dev/auth`) session in httpOnly cookies.
    * With `false`, supply tokens through the `convex:token` server hook.
    * @default 'better-auth' when `@nuxtjs/better-auth` is installed, otherwise `false`
    */
-  provider?: 'better-auth' | false
+  provider?: 'better-auth' | 'convex-auth' | false
   /**
-   * Better Auth base path. The Convex token is read from `<basePath>/convex/token`.
+   * Auth base path. Better Auth's Convex token is read from `<basePath>/convex/token`;
+   * Convex Auth's routes are `<basePath>/signin`, `<basePath>/refresh` and `<basePath>/signout`.
    * @default '/api/auth'
    */
   basePath?: string
+  /**
+   * Convex Auth only: the sign-in functions `<basePath>/signin` may call, as Convex function names
+   * such as `'auth:signInWithUsernamePassword'`. Any other function is refused.
+   */
+  signIn?: string[]
   /**
    * Proxy `<basePath>/**` to the Convex site URL, where Better Auth runs as a Convex component.
    * @default true with the better-auth provider, unless `@nuxtjs/better-auth` runs its own server (`auth.clientOnly: false`)

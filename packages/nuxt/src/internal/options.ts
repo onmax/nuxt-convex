@@ -47,5 +47,7 @@ function resolveAuth(input: ConvexConfig['auth'], betterAuth: ResolveConvexOptio
 
   // `@nuxtjs/better-auth` with a server serves `/api/auth/**` itself
   const proxy = provider === 'better-auth' && (options.proxy ?? (!betterAuth || betterAuth.clientOnly))
+  if (provider === 'convex-auth')
+    return { provider, basePath, proxy, signIn: options.signIn ?? [] }
   return { provider, basePath, proxy }
 }

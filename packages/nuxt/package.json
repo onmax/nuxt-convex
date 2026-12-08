@@ -53,12 +53,16 @@
     "typecheck": "nuxt-module-build build && tsc -p tsconfig.runtime.json && nuxi prepare test/fixtures/full && tsc --noEmit -p test/fixtures/full/.nuxt/tsconfig.server.json"
   },
   "peerDependencies": {
+    "@convex-dev/auth": ">=2.1.0",
     "@convex-dev/r2": ">=0.9.1",
     "convex": ">=1.25.0",
     "nuxt": ">=4.6.0",
     "vue": "^3.5.0"
   },
   "peerDependenciesMeta": {
+    "@convex-dev/auth": {
+      "optional": true
+    },
     "@convex-dev/r2": {
       "optional": true
     }
@@ -74,6 +78,7 @@
     "vue-convex": "workspace:*"
   },
   "devDependencies": {
+    "@convex-dev/auth": "catalog:convex",
     "@nuxtjs/better-auth": "catalog:playground",
     "ofetch": "catalog:",
     "ufo": "catalog:",

@@ -514,6 +514,9 @@ importers:
         specifier: workspace:*
         version: link:../vue
     devDependencies:
+      '@convex-dev/auth':
+        specifier: catalog:convex
+        version: 2.1.0(@standard-schema/spec@1.1.0)(convex@1.48.0(react@19.3.1))(hono@4.13.14)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
       '@nuxtjs/better-auth':
         specifier: catalog:playground
         version: 0.3.12(@nuxt/schema@4.6.2)(@nuxt/test-utils@4.3.4(1499ba0883850b59a3edc1b962b632c2))(@nuxthub/core@0.10.11(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.3)(@nuxt/schema@4.6.2)(@vitejs/devtools@0.8.0)(confbox@0.3.1)(db0@0.4.1)(dotenv@17.4.2)(giget@3.3.1)(ioredis@5.11.1(supports-color@10.2.2))(jiti@2.7.0)(magic-string@1.4.3)(magicast@0.5.5)(mlly@1.8.2)(oxc-parser@0.151.0)(publint@0.3.25)(rolldown@1.2.15)(synckit@0.11.13)(typescript@6.0.3)(unplugin@3.4.0(esbuild@0.28.2)(rolldown@1.2.15)(rollup@4.65.0)(vite@8.3.5)))(better-auth@1.6.33(better-sqlite3@12.11.1)(react@19.3.1)(vitest@5.0.5(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@2.4.0))(vite@8.3.5))(vue@3.5.44(typescript@6.0.3)))(confbox@0.3.1)(crossws@0.4.15(srvx@1.0.7))(dotenv@17.4.2)(giget@3.3.1)(magic-string@1.4.3)(mlly@1.8.2)(oxc-parser@0.151.0)(rolldown@1.2.15)(unplugin@3.4.0(esbuild@0.28.2)(rolldown@1.2.15)(rollup@4.65.0)(vite@8.3.5))(vite@8.3.5)
