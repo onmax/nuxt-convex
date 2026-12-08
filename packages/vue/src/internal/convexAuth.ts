@@ -88,9 +88,23 @@ const OAUTH_CODE_PARAM = 'convexAuthCode'
 const OAUTH_ERROR_PARAM = 'convexAuthError'
 const OAUTH_FLOW_KEY = '__convexAuthProvider_oauth_flow'
 
-const OAUTH_ERRORS: Record<string, ConvexOauthError> = {
-  access_denied: { error: 'ACCESS_DENIED' },
-  expired: { error: 'EXPIRED' },
+const OAUTH_ERRORS = new Map<string, ConvexOauthError>([
+  ['access_denied', { error: 'ACCESS_DENIED' }],
+  ['expired', { error: 'EXPIRED' }],
+])
+
+interface OauthFlow {
+  state: string
+  /** Name of the provider's `completeSignIn` mutation */
+  completeSignIn: string
+}
+
+function parseOauthFlow(value: string): OauthFlow | null {
+  const flow: unknown = JSON.parse(value)
+  if (typeof flow !== 'object' || flow === null || !('state' in flow) || !('completeSignIn' in flow))
+    return null
+  const { state, completeSignIn } = flow
+  return typeof state === 'string' && typeof completeSignIn === 'string' ? { state, completeSignIn } : null
 }
 
 /** Reads and strips the OAuth callback parameters from the page URL. */
@@ -184,14 +198,16 @@ export function createConvexAuthSession(context: ConvexRuntimeContext, options: 
   const oauthError = shallowRef<ConvexOauthError | null>(null)
   const redeemOauth = async (code: string): Promise<void> => {
     try {
-      const flow = await secrets.get(OAUTH_FLOW_KEY)
+      const saved = await secrets.get(OAUTH_FLOW_KEY)
       await secrets.remove(OAUTH_FLOW_KEY)
+      const flow = saved ? parseOauthFlow(saved) : null
       if (!flow) {
         oauthError.value = { error: 'INVALID_FLOW' }
         return
       }
-      const { state, completeSignIn } = JSON.parse(flow) as { state: string, completeSignIn: string }
-      const result = await signIn(makeFunctionReference<'mutation'>(completeSignIn) as SignInMutation, { code, state })
+      // SAFETY: `startOauth` saved the name of the provider's `completeSignIn`, a mutation that returns the sign-in envelope.
+      const completeSignIn = makeFunctionReference<'mutation'>(flow.completeSignIn) as SignInMutation
+      const result = await signIn(completeSignIn, { code, state: flow.state })
       if (result.status !== 'complete')
         oauthError.value = { error: 'EXPIRED' }
     }
@@ -223,7 +239,7 @@ export function createConvexAuthSession(context: ConvexRuntimeContext, options: 
       const callback = takeOauthCallback()
       if (callback && 'error' in callback) {
         void secrets.remove(OAUTH_FLOW_KEY)
-        oauthError.value = OAUTH_ERRORS[callback.error] ?? { error: 'OTHER_ERROR', cause: callback.error }
+        oauthError.value = OAUTH_ERRORS.get(callback.error) ?? { error: 'OTHER_ERROR', cause: callback.error }
       }
       // The server rendered a signed-in page but this browser has no access token yet: get one from the cookie.
       const restore = !!ssr && !!context.initialAuth?.isAuthenticated
