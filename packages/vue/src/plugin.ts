@@ -7,5 +7,9 @@ export const convexVue: ObjectPlugin<ConvexVueOptions> = {
     const context = createConvexRuntimeContext(options)
     app.provide(CONVEX_VUE_KEY, context)
     app.onUnmount(() => context.controller.disconnect())
+
+    // eslint-disable-next-line node/prefer-global/process -- the consumer's bundler replaces process.env.NODE_ENV, so production builds drop the import
+    if (process.env.NODE_ENV !== 'production' && !context.isServer)
+      void import('./internal/devtools').then(({ setupConvexDevtools }) => setupConvexDevtools(app, context))
   },
 }

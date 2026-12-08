@@ -19,6 +19,8 @@ export interface UseConvexQueryOptions {
   keepPreviousData?: boolean
   /** How the query depends on auth. Defaults to `optional`. */
   auth?: QueryAuthMode
+  /** Milliseconds to stay subscribed after the last consumer unmounts, or `false`. Defaults to the plugin's `keepAlive`. */
+  keepAlive?: number | false
 }
 
 export interface UseConvexQueryReturn<Query extends QueryReference> {

@@ -2,10 +2,12 @@ import type { ConvexClientOptions } from 'convex/browser'
 import type { FunctionReference } from 'convex/server'
 import type { InjectionKey, Ref, ShallowRef } from 'vue'
 import type { ConvexHydrationAdapter, Settled } from './hydration'
+import type { SubscriptionRegistry } from './registry'
 import { ConvexClient, ConvexHttpClient } from 'convex/browser'
 import { shallowReadonly, shallowRef } from 'vue'
 import { errors, warnings } from './diagnostics'
 import { decodeHydrated, encodeSettled } from './hydration'
+import { createSubscriptionRegistry } from './registry'
 
 export interface ConvexServerAuth {
   /** Returns the JWT for the current request. Called at most once per app instance. */
@@ -23,6 +25,12 @@ export interface ConvexVueOptions {
   serverAuth?: ConvexServerAuth
   /** Auth state known before the client connects (e.g. from SSR), so auth-gated UI renders and hydrates without flipping. */
   initialAuth?: { isAuthenticated: boolean }
+  /**
+   * Milliseconds to keep a query subscribed after its last consumer unmounts, so a consumer that
+   * mounts again in that window (e.g. after navigating back) renders the cached result at once.
+   * Held queries keep running on the server. Client only. Defaults to `false`.
+   */
+  keepAlive?: number | false
 }
 
 export interface ResolvedConvexVueOptions extends ConvexVueOptions {
@@ -70,6 +78,11 @@ export interface ConvexRuntimeContext {
   fetchServerQuery: (key: string, query: FunctionReference<'query'>, args: Record<string, unknown>, anonymous: boolean) => Promise<Settled | undefined>
   /** Client only: returns the SSR result for `key` while the app is hydrating. */
   readHydrated: (key: string) => Settled | undefined
+  /** Every open query subscription, for keep-alive and DevTools. */
+  registry: SubscriptionRegistry
+  /** Replaces a client whose SDK cache can replay retained results even after unsubscribe. */
+  resetRetainedClient: () => boolean
+  runCommand: <T>(command: (client: ConvexClient) => Promise<T>) => Promise<T>
 }
 
 export const CONVEX_VUE_KEY: InjectionKey<ConvexRuntimeContext> = Symbol('vue-convex')
@@ -109,7 +122,34 @@ export function createConvexRuntimeContext(initialOptions: ConvexVueOptions = {}
 
   let httpClient: ConvexHttpClient | undefined
   let authedHttpClient: Promise<ConvexHttpClient> | undefined
+  let canReadHydrated = true
   const serverQueries = new Map<string, Promise<Settled | undefined>>()
+  const pendingCommands = new WeakMap<ConvexClient, Set<(error: Error) => void>>()
+
+  async function runCommand<T>(command: (client: ConvexClient) => Promise<T>): Promise<T> {
+    const client = clientRef.value
+    if (!client)
+      throw errors.VUE_CONVEX_R0003()
+
+    let pending = pendingCommands.get(client)
+    if (!pending) {
+      pending = new Set()
+      pendingCommands.set(client, pending)
+    }
+
+    let rejectOnRetirement: ((error: Error) => void) | undefined
+    try {
+      return await new Promise<T>((resolve, reject) => {
+        rejectOnRetirement = reject
+        pending.add(reject)
+        Promise.resolve(command(client)).then(resolve, reject)
+      })
+    }
+    finally {
+      if (rejectOnRetirement)
+        pending.delete(rejectOnRetirement)
+    }
+  }
 
   const getHttpClient = (): ConvexHttpClient | undefined => {
     const options = optionsRef.value
@@ -163,19 +203,44 @@ export function createConvexRuntimeContext(initialOptions: ConvexVueOptions = {}
 
   const readHydrated: ConvexRuntimeContext['readHydrated'] = (key) => {
     const hydration = optionsRef.value.hydration
-    if (isServer || !hydration?.isHydrating())
+    if (isServer || !canReadHydrated || !hydration?.isHydrating())
       return undefined
     const entry = hydration.get(key)
     return entry ? decodeHydrated(entry) : undefined
   }
 
-  const closeClient = (): void => {
-    void clientRef.value?.close()
-    clientRef.value = undefined
+  const registry = createSubscriptionRegistry(() => clientRef.value)
+
+  const retireClient = (replacement?: ConvexClient): void => {
+    const client = clientRef.value
+    if (client)
+      canReadHydrated = false
+    registry.flushHeld()
+    if (client) {
+      const pending = pendingCommands.get(client)
+      if (pending?.size) {
+        const error = new Error('Convex client was closed before the command completed; it may already have executed')
+        for (const reject of pending)
+          reject(error)
+        pendingCommands.delete(client)
+      }
+    }
+    clientRef.value = replacement
+    void client?.close()
+  }
+
+  const resetRetainedClient = (): boolean => {
+    const client = clientRef.value
+    const options = optionsRef.value
+    if (!client || !registry.hasRetainableQueries(client) || !hasUrl(options))
+      return false
+
+    retireClient(new ConvexClient(options.url, options.clientOptions))
+    return true
   }
 
   const applyConnectedOptions = (nextOptions: ConnectableOptions): void => {
-    closeClient()
+    retireClient()
     optionsRef.value = nextOptions
     httpClient = undefined
     authedHttpClient = undefined
@@ -194,7 +259,7 @@ export function createConvexRuntimeContext(initialOptions: ConvexVueOptions = {}
       applyConnectedOptions(requireUrl(resolveOptions({ ...optionsRef.value, ...options })))
     },
     disconnect() {
-      closeClient()
+      retireClient()
       optionsRef.value = { ...optionsRef.value, url: undefined }
       httpClient = undefined
       authedHttpClient = undefined
@@ -220,5 +285,8 @@ export function createConvexRuntimeContext(initialOptions: ConvexVueOptions = {}
     getHttpClient,
     fetchServerQuery,
     readHydrated,
+    registry,
+    resetRetainedClient,
+    runCommand,
   }
 }

@@ -73,6 +73,7 @@
     "vue": "^3.5.0"
   },
   "dependencies": {
+    "@vue/devtools-api": "catalog:prod",
     "nostics": "catalog:prod"
   }
 }

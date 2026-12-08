@@ -67,6 +67,13 @@ export interface ConvexConfig {
   storage?: boolean
   /** Enable Cloudflare R2 integration */
   r2?: boolean
+  /**
+   * Milliseconds to keep a query subscribed after its last component unmounts, so navigating back
+   * renders the cached result without a pending state. Held queries keep running on the server.
+   * Each query can override it with its `keepAlive` option.
+   * @default false
+   */
+  keepAlive?: number | false
   /** Options passed to the browser `ConvexClient` */
   clientOptions?: ConvexClientConfig
   /** Authentication integration. `false` disables the built-in provider, proxy and client plugin. */
