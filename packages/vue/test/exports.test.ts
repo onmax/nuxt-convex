@@ -1,8 +1,10 @@
+// @vitest-environment node
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { execPath } from 'node:process'
 import { describe, expect, it } from 'vitest'
+import { createApp } from 'vue'
 
 describe('vue-convex exports', async () => {
   it('matches the intended entrypoint surface', async () => {
@@ -44,6 +46,14 @@ describe('vue-convex exports', async () => {
       'useConvexStorage',
       'useConvexUpload',
     ])
+  })
+
+  it('shares the runtime between vue-convex and vue-convex/auth', async () => {
+    const { convexVue } = await import('../dist/index.mjs')
+    const { convexVueAuth } = await import('../dist/auth.mjs')
+    const app = createApp({}).use(convexVue, { url: 'https://test.convex.cloud' })
+
+    expect(() => app.use(convexVueAuth, { ssr: { signInRoute: '/signin', refreshRoute: '/refresh', signOutRoute: '/signout' } })).not.toThrow()
   })
 
   it.each([
