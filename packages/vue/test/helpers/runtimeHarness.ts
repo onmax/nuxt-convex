@@ -80,7 +80,8 @@ vi.mock('convex/browser', async () => {
       }),
       options,
       setAuth: vi.fn((_fetchToken, onChange) => {
-        authListeners.push(onChange)
+        if (onChange)
+          authListeners.push(onChange)
       }),
       subscribeToConnectionState: vi.fn((onState) => {
         connectionListeners.push(onState)

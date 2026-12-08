@@ -32,11 +32,12 @@ const bundle = (n: number) => ({ accessToken: `jwt-${n}`, refreshToken: `refresh
 const complete = (n: number) => ({ status: 'complete', tokens: bundle(n) })
 const flush = () => new Promise(resolve => setTimeout(resolve, 0))
 const namespaced = (key: string) => `${key}_httpstestconvexcloud`
+const accessToken = (sub: string, iat: number) => `eyJhbGciOiJSUzI1NiJ9.${btoa(JSON.stringify({ sub, iat })).replace(/=+$/, '')}.signature`
 
 function setup(options: Partial<ConvexVueAuthOptions> = {}, initialAuth?: { isAuthenticated: boolean }) {
   const storage = new InMemoryStorage()
   const app = createApp({ render: () => null })
-  app.use(convexVue, { url: URL_, initialAuth })
+  app.use(convexVue, { url: URL_, initialAuth, clientOptions: { expectAuth: initialAuth?.isAuthenticated } })
   // SAFETY: tests pick SPA or SSR mode through `options`.
   app.use(convexVueAuth, { api, storage, ...options } as ConvexVueAuthOptions)
   const client = getLastRealtimeClient()
@@ -117,17 +118,55 @@ describe('convexVueAuth', () => {
     await expect(fetchToken()).resolves.toBe('jwt-stored')
   })
 
-  it('refreshes the token through refreshSession when Convex asks for a fresh one', async () => {
-    const { actions, client, fetchToken, storage } = setup()
+  it('rotates the token after cached-token confirmation without restarting realtime auth', async () => {
+    const { actions, auth, client, fetchToken, storage } = setup()
     await flush()
-    client.mutation.mockResolvedValueOnce(complete(1))
+    const cachedToken = accessToken('session-1', 1)
+    const freshToken = accessToken('session-1', 2)
+    client.mutation.mockResolvedValueOnce({ status: 'complete', tokens: { ...bundle(1), accessToken: cachedToken } })
     await actions.signIn(api.signInWithEmailPassword, { email: 'a@b.c', password: 'secret' })
-    httpMutation.mockResolvedValueOnce({ kind: 'rotated', tokens: bundle(2) })
+    httpMutation.mockResolvedValueOnce({ kind: 'rotated', tokens: { ...bundle(2), accessToken: freshToken } })
 
-    await expect(fetchToken(true)).resolves.toBe('jwt-2')
+    await expect(fetchToken()).resolves.toBe(cachedToken)
+    confirm(client)
+    await expect(fetchToken(true)).resolves.toBe(freshToken)
 
     expect(httpMutation).toHaveBeenCalledWith(api.refreshSession, { refreshToken: 'refresh-1' }, expect.anything())
     expect(storage.getItem(namespaced('__convexAuthRefreshToken'))).toBe('refresh-2')
+    expect(client.setAuth).toHaveBeenCalledTimes(1)
+    expect(auth.isLoading.value).toBe(false)
+    expect(auth.isAuthenticated.value).toBe(true)
+  })
+
+  it('rebinds for a replacement session, including one adopted from another tab', async () => {
+    const { actions, app, client, fetchToken } = setup({ storage: window.localStorage })
+    app.mount(document.createElement('div'))
+    try {
+      await flush()
+      for (const sequence of [1, 2]) {
+        const token = accessToken(`session-${sequence}`, sequence)
+        client.mutation.mockResolvedValueOnce({ status: 'complete', tokens: { ...bundle(sequence), accessToken: token } })
+        await actions.signIn(api.signInWithEmailPassword, { email: 'a@b.c', password: 'secret' })
+        expect(client.setAuth).toHaveBeenCalledTimes(sequence)
+        await expect(fetchToken()).resolves.toBe(token)
+        confirm(client)
+      }
+
+      for (const [subject, expectedBindings] of [['session-2', 2], ['session-3', 3]] as const) {
+        const token = accessToken(subject, 3)
+        window.dispatchEvent(new StorageEvent('storage', {
+          key: namespaced('__convexAuthJWT'),
+          newValue: token,
+          storageArea: window.localStorage,
+        }))
+        expect(client.setAuth).toHaveBeenCalledTimes(expectedBindings)
+        await expect(fetchToken()).resolves.toBe(token)
+      }
+    }
+    finally {
+      app.unmount()
+      window.localStorage.clear()
+    }
   })
 
   it('signs out when the refresh finds no session', async () => {
@@ -305,5 +344,27 @@ describe('convexVueAuth with SSR routes', () => {
     expect(auth.isAuthenticated.value).toBe(true)
     confirm(client)
     expect(auth.isAuthenticated.value).toBe(true)
+  })
+
+  it('lets an expectAuth client continue anonymously only after cookie restoration finds no session', async () => {
+    const { promise, resolve } = Promise.withResolvers<Response>()
+    const fetch = vi.fn(() => promise)
+    vi.stubGlobal('fetch', fetch)
+    const { auth, client, fetchToken } = setup({ ssr }, { isAuthenticated: true })
+
+    await flush()
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(client.setAuth).not.toHaveBeenCalled()
+    expect(auth.isAuthenticated.value).toBe(true)
+
+    resolve(Response.json({ tokens: null }))
+    await flush()
+
+    expect(auth.isLoading.value).toBe(false)
+    expect(auth.isAuthenticated.value).toBe(false)
+    expect(client.setAuth).toHaveBeenCalledTimes(1)
+    await expect(fetchToken()).resolves.toBeNull()
+    await expect(fetchToken(true)).resolves.toBeNull()
+    expect(fetch).toHaveBeenCalledTimes(1)
   })
 })

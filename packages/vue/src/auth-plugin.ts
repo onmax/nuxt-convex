@@ -1,5 +1,6 @@
 import type { ObjectPlugin } from 'vue'
 import type { ConvexVueAuthOptions } from './internal/convexAuth'
+import { decodeAccessToken } from '@convex-dev/auth/ssr'
 import { effectScope, watch } from 'vue'
 import { bindConvexAuth } from './internal/auth'
 import { CONVEX_AUTH_KEY, createConvexAuthSession } from './internal/convexAuth'
@@ -22,6 +23,10 @@ export const convexVueAuth: ObjectPlugin<[options: ConvexVueAuthOptions]> = {
       bindConvexAuth(context, {
         fetchToken: session.client.fetchAccessToken,
         session: () => session.state.value,
+        sessionId: () => {
+          const { token } = session.state.value
+          return token ? decodeAccessToken(token).sub : null
+        },
       })
 
       // Sign out as soon as the server revokes the session, not when the access token expires
