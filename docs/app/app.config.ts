@@ -4,21 +4,21 @@ export default defineAppConfig({
     assistant: false,
   },
   // Nuxt is the primary package, so it comes first. Shared sections (Convex patterns, API reference,
-  // integrations, troubleshooting) belong to the Nuxt tab; the Vue sidebar still lists them.
+  // integrations, troubleshooting, migration) belong to the Nuxt tab.
   docsModules: [
     {
       id: 'nuxt',
       label: 'Nuxt',
       to: '/nuxt',
-      match: ['/nuxt', '/getting-started', '/nuxt-module', '/convex-patterns', '/api-reference', '/integrations', '/troubleshooting'],
-      sidebarRoots: ['/getting-started', '/nuxt-module', '/convex-patterns', '/api-reference', '/integrations', '/troubleshooting'],
+      match: ['/nuxt', '/getting-started', '/nuxt-module', '/convex-patterns', '/api-reference', '/integrations', '/troubleshooting', '/migration'],
+      sidebarRoots: ['/getting-started', '/nuxt-module', '/convex-patterns', '/api-reference', '/integrations', '/troubleshooting', '/migration'],
     },
     {
       id: 'vue',
       label: 'Vue',
       to: '/vue',
       match: ['/vue', '/vue-guide'],
-      sidebarRoots: ['/vue-guide', '/convex-patterns', '/api-reference', '/troubleshooting'],
+      sidebarRoots: ['/vue-guide', '/convex-patterns', '/api-reference', '/troubleshooting', '/migration'],
     },
   ],
   header: {

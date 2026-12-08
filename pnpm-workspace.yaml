@@ -17,6 +17,7 @@ packages:
   - playground
   - docs
   - examples/*
+  - '!examples/nuxt'
 
 allowBuilds:
   '@parcel/watcher': true
