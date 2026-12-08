@@ -22,15 +22,16 @@ describe('docs contract', () => {
     expect(virtualModulesDoc).not.toContain(`from 'vue-convex`)
   })
 
-  it('pins the Better Auth docs to the versions the playground installs', () => {
+  it('gives the Better Auth docs the minimum versions the playground installs, unpinned', () => {
     const betterAuthDoc = read('docs/content/6.integrations/1.better-auth.md')
-    const workspace = yaml.parse(read('pnpm-workspace.yaml'))
-    const version = (range: string): string => range.replace(/^\^/, '')
+    const { catalogs } = yaml.parse(read('pnpm-workspace.yaml'))
+    const minimum = (range: string): string => range.replace(/^\^/, '')
 
-    expect(betterAuthDoc).toContain(`@nuxtjs/better-auth@${version(workspace.catalogs.playground['@nuxtjs/better-auth'])}`)
-    expect(betterAuthDoc).toContain(`@convex-dev/better-auth@${version(workspace.catalogs.convex['@convex-dev/better-auth'])}`)
-    expect(betterAuthDoc).toContain(`better-auth@${workspace.catalogs.playground['better-auth']}`)
-    expect(betterAuthDoc).toContain(`'@nuxtjs/better-auth>better-auth': ${workspace.peerDependencyRules.allowedVersions['@nuxtjs/better-auth>better-auth']}`)
+    expect(betterAuthDoc).toContain('pnpm add @nuxtjs/better-auth @convex-dev/better-auth better-auth\n')
+    expect(betterAuthDoc).toContain(`\`@convex-dev/better-auth\` ${minimum(catalogs.convex['@convex-dev/better-auth'])} or later`)
+    expect(betterAuthDoc).toContain(`\`better-auth\` ${minimum(catalogs.playground['better-auth'])} or later`)
+    expect(betterAuthDoc).toContain(`\`@nuxtjs/better-auth\` ${minimum(catalogs.playground['@nuxtjs/better-auth'])} or later`)
+    expect(betterAuthDoc).not.toMatch(/overrides|peerDependencyRules/)
   })
 
   it('has an error page for every diagnostic code, linked from the index', () => {
