@@ -19,7 +19,15 @@
 
 ## Quick start (Nuxt)
 
-Install the module and Convex:
+Start from the template using the interactive Nuxt setup:
+
+```bash
+npm create nuxt@latest my-app -- -t gh:onmax/nuxt-convex/examples/nuxt
+```
+
+After installing dependencies, run `npx convex dev` and `npm run dev` in separate terminals, both from `my-app`.
+
+Or add it to an existing app. Install the module and Convex:
 
 ```bash
 pnpm add nuxt-convex convex
@@ -145,6 +153,16 @@ Both packages:
 - `convex: { r2: true }` auto-imports `useConvexR2Upload` for [Cloudflare R2 through `@convex-dev/r2`](https://nuxt-convex.onmax.me/integrations/r2).
 - A Convex database provider for [Better Auth](https://nuxt-convex.onmax.me/integrations/better-auth), with an HTTP adapter at `nuxt-convex/better-auth`.
 - A Nuxt DevTools tab with your Convex dashboard.
+
+## AI agents
+
+Install the agent skill so your coding agent knows the nuxt-convex API:
+
+```bash
+npx skills add onmax/nuxt-convex --skill nuxt-convex
+```
+
+The docs also run an MCP server at `https://nuxt-convex.onmax.me/mcp`.
 
 ## Docs
 
