@@ -21,7 +21,7 @@ npx convex dev                    # creates a deployment, writes CONVEX_URL to .
 export default defineNuxtConfig({ modules: ['nuxt-convex'] })
 ```
 
-Needs Nuxt `>=4.6.0` and `convex >=1.25.0`. Keep `npx convex dev` running while you work. More in [references/install.md](references/install.md).
+Needs Nuxt `>=4.6.0 <6.0.0` and `convex >=1.48.0`. Keep `npx convex dev` running while you work. More in [references/install.md](references/install.md).
 
 ## Configure the URL
 

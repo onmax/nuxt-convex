@@ -26,7 +26,7 @@ A change that breaks anything in this list needs a major release.
 
 ## What a release number means
 
-- **Patch**: bug fixes, docs, new diagnostics that only warn, internal changes.
+- **Patch**: bug fixes, docs, new warnings that do not introduce a diagnostic code, internal changes.
 - **Minor**: new exports, options, hooks or diagnostic codes; deprecations; raising a peer range upper bound; new optional behavior that is off by default.
 - **Major**: removing or renaming anything covered; changing a default, a return shape or a type so valid code stops working or type-checking; removing a deprecated API; dropping a supported Node, Nuxt, Vue or `convex` version.
 
@@ -54,9 +54,9 @@ Nothing is experimental today.
 
 | Dependency       | `vue-convex`                                  | `nuxt-convex`       |
 | ---------------- | --------------------------------------------- | ------------------- |
-| `convex`         | `>=1.0.0`                                     | `>=1.25.0`          |
+| `convex`         | `>=1.48.0`                                    | `>=1.48.0`          |
 | `vue`            | `^3.5.0`                                      | `^3.5.0`            |
-| `nuxt`           | none                                          | `>=4.6.0`           |
+| `nuxt`           | none                                          | `>=4.6.0 <6.0.0`    |
 | `@convex-dev/r2` | none                                          | `>=0.9.1`, optional |
 | Node.js          | no `engines` field; CI and releases run on 24 | same                |
 
@@ -65,8 +65,8 @@ We test against the versions in `pnpm-workspace.yaml`. Dropping a version from a
 ### Upstream breaking changes
 
 - A breaking change in `convex`, Nuxt, Vue or an auth provider (Better Auth, Auth0, WorkOS) **does not** bump our major by itself.
-- It bumps our major only when the fix changes our covered surface: a signature, option, default or type we expose.
-- Otherwise we fix it in a patch or minor. If the old upstream version can no longer work with the fix, we narrow the range in a major.
+- It bumps our major only when the fix breaks our covered surface (for example, a signature, option, default or type we expose) or drops a supported dependency version.
+- Otherwise we fix it in a patch or minor.
 - `@nuxtjs/better-auth`, `@convex-dev/better-auth` and other integrations are not peer dependencies. We document the versions we test in the integration page. Supporting a new major of one of them is a minor release.
 
 ## Deprecation
