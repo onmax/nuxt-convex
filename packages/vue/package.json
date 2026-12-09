@@ -43,6 +43,10 @@
         "default": "./dist/advanced.cjs"
       }
     },
+    "./auth": {
+      "types": "./dist/auth.d.mts",
+      "default": "./dist/auth.mjs"
+    },
     "./storage": {
       "import": {
         "types": "./dist/storage.d.mts",
@@ -69,10 +73,20 @@
     "prepack": "tsdown"
   },
   "peerDependencies": {
+    "@convex-dev/auth": ">=2.1.0",
     "convex": ">=1.48.0",
     "vue": "^3.5.0"
   },
+  "peerDependenciesMeta": {
+    "@convex-dev/auth": {
+      "optional": true
+    }
+  },
   "dependencies": {
+    "@vue/devtools-api": "catalog:prod",
     "nostics": "catalog:prod"
+  },
+  "devDependencies": {
+    "@convex-dev/auth": "catalog:convex"
   }
 }

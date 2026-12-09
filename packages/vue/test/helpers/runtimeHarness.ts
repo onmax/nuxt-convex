@@ -17,7 +17,7 @@ export interface QueryListener {
 export interface MockRealtimeClient {
   action: ReturnType<typeof vi.fn>
   authListeners: Array<(isAuthenticated: boolean) => void>
-  client: { clearAuth: ReturnType<typeof vi.fn>, localQueryResult: ReturnType<typeof vi.fn> }
+  client: { clearAuth: ReturnType<typeof vi.fn>, getCurrentAuthClaims: ReturnType<typeof vi.fn>, localQueryResult: ReturnType<typeof vi.fn> }
   close: ReturnType<typeof vi.fn>
   connectionListeners: Array<(state: ConnectionState) => void>
   connectionState: ReturnType<typeof vi.fn>
@@ -32,6 +32,9 @@ export interface MockRealtimeClient {
 }
 
 export interface MockHttpClient {
+  action: ReturnType<typeof vi.fn>
+  clearAuth: ReturnType<typeof vi.fn>
+  mutation: ReturnType<typeof vi.fn>
   options: unknown
   query: ReturnType<typeof vi.fn>
   setAuth: ReturnType<typeof vi.fn>
@@ -42,6 +45,8 @@ export const realtimeClients: MockRealtimeClient[] = []
 export const httpClients: MockHttpClient[] = []
 /** Backs `query()` of every mock HTTP client; receives the client as third argument. */
 export const httpQuery = vi.fn()
+/** Backs `mutation()` of every mock HTTP client; receives the client as third argument. */
+export const httpMutation = vi.fn()
 
 vi.mock('convex/browser', async () => {
   const { getFunctionName } = await import('convex/server')
@@ -54,6 +59,7 @@ vi.mock('convex/browser', async () => {
       authListeners,
       client: {
         clearAuth: vi.fn(),
+        getCurrentAuthClaims: vi.fn(() => undefined),
         localQueryResult: vi.fn(() => undefined),
       },
       close: vi.fn(),
@@ -75,7 +81,8 @@ vi.mock('convex/browser', async () => {
       }),
       options,
       setAuth: vi.fn((_fetchToken, onChange) => {
-        authListeners.push(onChange)
+        if (onChange)
+          authListeners.push(onChange)
       }),
       subscribeToConnectionState: vi.fn((onState) => {
         connectionListeners.push(onState)
@@ -94,6 +101,9 @@ vi.mock('convex/browser', async () => {
 
   function MockConvexHttpClient(url: string, options: unknown): MockHttpClient {
     const client: MockHttpClient = {
+      action: vi.fn(),
+      clearAuth: vi.fn(),
+      mutation: vi.fn((mutation, args) => httpMutation(mutation, args, client)),
       options,
       query: vi.fn((query, args) => httpQuery(query, args, client)),
       setAuth: vi.fn(),
@@ -114,6 +124,7 @@ export function resetClients(): void {
   realtimeClients.length = 0
   httpClients.length = 0
   httpQuery.mockReset()
+  httpMutation.mockReset()
 }
 
 export function getLastRealtimeClient(): MockRealtimeClient {

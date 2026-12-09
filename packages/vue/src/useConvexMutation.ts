@@ -2,7 +2,7 @@ import type { OptimisticUpdate } from 'convex/browser'
 import type { FunctionArgs, FunctionReference, FunctionReturnType, OptionalRestArgs } from 'convex/server'
 import type { ComputedRef, Ref } from 'vue'
 import { useCommandState } from './internal/useCommandState'
-import { requireRealtimeClient, useConvexRuntimeContext } from './internal/useConvexRuntimeContext'
+import { useConvexRuntimeContext } from './internal/useConvexRuntimeContext'
 
 type MutationReference = FunctionReference<'mutation'>
 
@@ -21,16 +21,16 @@ export function useConvexMutation<Mutation extends MutationReference>(
   mutation: Mutation,
   options: UseConvexMutationOptions<Mutation> = {},
 ): UseConvexMutationReturn<Mutation> {
-  const { clientRef } = useConvexRuntimeContext()
+  const { runCommand } = useConvexRuntimeContext()
   const { error, isPending, run } = useCommandState()
 
   return {
     // SAFETY: OptionalRestArgs only lets args be omitted when the mutation takes none, so `{}` is its args.
-    mutate: (...args) => run(() => requireRealtimeClient(clientRef).mutation(
+    mutate: (...args) => run(() => runCommand(client => client.mutation(
       mutation,
       (args[0] ?? {}) as FunctionArgs<Mutation>,
       options.optimisticUpdate ? { optimisticUpdate: options.optimisticUpdate } : undefined,
-    )),
+    ))),
     error,
     isPending,
   }

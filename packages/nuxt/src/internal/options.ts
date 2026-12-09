@@ -16,6 +16,7 @@ export interface ResolveConvexOptionsContext {
 export interface ResolvedConvexOptions {
   dir: string
   devtools: boolean
+  csp: boolean
   deployment?: string
   runtime: ConvexPublicRuntimeConfig
 }
@@ -26,6 +27,7 @@ export function resolveConvexOptions(options: ConvexConfig, ctx: ResolveConvexOp
   return {
     dir: options.dir || 'convex',
     devtools: options.devtools !== false,
+    csp: options.csp !== false,
     deployment: env.deployment,
     runtime: {
       url: options.url || env.url || '',
