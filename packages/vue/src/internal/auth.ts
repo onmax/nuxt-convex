@@ -29,24 +29,28 @@ export function bindConvexAuth(context: ConvexRuntimeContext, source: ConvexAuth
   context.resetRetainedClient()
   // With an SSR snapshot, keep it until the client confirms, so hydrated UI doesn't flip to loading.
   let keepSnapshot = !!context.initialAuth
+  let boundSession: { hasSession: boolean, id: string | null | undefined } | undefined
 
   watch([
     () => clientRef.value,
     () => source.session().isLoading,
     () => source.session().isAuthenticated,
     () => source.sessionId?.(),
-  ], ([client, isLoading, hasSession, sessionId], [previousClient, , previousSession, previousId], onCleanup) => {
+  ], ([client, isLoading, hasSession, sessionId], [previousClient], onCleanup) => {
     if (!client) {
       authStateRef.value = { ...DISCONNECTED_AUTH_STATE }
       return
     }
-    if (client === previousClient && previousSession && (!hasSession || sessionId !== previousId) && context.resetRetainedClient())
+    const changedIdentity = boundSession && (hasSession !== boundSession.hasSession || sessionId !== boundSession.id)
+    const lostSnapshot = keepSnapshot && context.initialAuth?.isAuthenticated && !hasSession
+    if (!isLoading && client === previousClient && (changedIdentity || lostSnapshot) && context.resetRetainedClient())
       return
     if (!keepSnapshot)
       authStateRef.value = { isLoading: true, isAuthenticated: false }
     if (isLoading)
       return
     keepSnapshot = false
+    boundSession = { hasSession, id: sessionId }
     if (!hasSession) {
       if (!client.disabled)
         client.client.clearAuth()
@@ -63,7 +67,8 @@ export function bindConvexAuth(context: ConvexRuntimeContext, source: ConvexAuth
     client.setAuth(source.fetchToken, (isAuthenticated) => {
       if (!isActive)
         return
-      if (authStateRef.value.isAuthenticated && !isAuthenticated && context.resetRetainedClient())
+      const lostAuth = authStateRef.value.isAuthenticated && !isAuthenticated
+      if (lostAuth && context.resetRetainedClient())
         return
       authStateRef.value = { isLoading: false, isAuthenticated }
     })
