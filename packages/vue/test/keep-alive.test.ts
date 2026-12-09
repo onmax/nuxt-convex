@@ -184,6 +184,71 @@ describe('keepAlive', () => {
     expect(action.error.value).toBeNull()
   })
 
+  it.each(['sign-out', 'session replacement', 'auth loss'] as const)('does not replay the old identity’s cache after %s', async (transition) => {
+    const harness = createHarness({ options: { url } })
+    const auth = mount(harness, () => useConvexAuth({ fetchToken: async () => 'first-token' }))
+    const client = getLastRealtimeClient()
+    emitAuthState(client, true)
+    const args = { userId: '1' }
+    const queries = { list: { query: queryRef, args } }
+    const previousResult = [{ _id: 'private-task' }]
+    mount(harness, () => useConvexQueries(queries, { keepAlive: 1000 })).unmount()
+    expect(client.listeners).toHaveLength(1)
+
+    client.client.localQueryResult.mockReturnValue(previousResult)
+    const subscribe = client.onUpdate.getMockImplementation()!
+    client.onUpdate.mockImplementation((query, queryArgs, onResult, onError) => {
+      setTimeout(onResult, 0, previousResult)
+      return subscribe(query, queryArgs, onResult, onError)
+    })
+
+    if (transition === 'auth loss') {
+      emitAuthState(client, false)
+    }
+    else {
+      auth.unmount()
+      if (transition === 'session replacement')
+        mount(harness, () => useConvexAuth({ fetchToken: async () => 'second-token' }))
+    }
+
+    const single = mount(harness, () => useConvexQuery(queryRef, args))
+    const batch = mount(harness, () => useConvexQueries(queries))
+    const settled = vi.fn()
+    const ready = single.state.then(settled)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(getLastRealtimeClient()).not.toBe(client)
+    expect(client.close).toHaveBeenCalledOnce()
+    expect(client.listeners).toHaveLength(0)
+    expect(vi.getTimerCount()).toBe(0)
+    expect(single.state.status.value).toBe('pending')
+    expect(single.state.data.value).toBeUndefined()
+    expect(batch.state.data.value.list).toBeUndefined()
+    expect(settled).not.toHaveBeenCalled()
+
+    const nextResult = [{ _id: 'current-task' }]
+    for (const listener of getLastRealtimeClient().listeners)
+      listener.onResult(nextResult)
+    await ready
+    expect(single.state.data.value).toEqual(nextResult)
+    expect(batch.state.data.value.list).toEqual(nextResult)
+  })
+
+  it('does not schedule releases when scopes dispose after disconnect', () => {
+    const harness = createHarness({ options: { url, keepAlive: 60_000 } })
+    const client = getLastRealtimeClient()
+    const args = { userId: '1' }
+    const single = mount(harness, () => useConvexQuery(queryRef, args))
+    const batch = mount(harness, () => useConvexQueries({ list: { query: queryRef, args } }))
+
+    harness.controller.disconnect()
+    single.unmount()
+    batch.unmount()
+
+    expect(client.listeners).toHaveLength(0)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it('releases held subscriptions when the controller disconnects', () => {
     const harness = createHarness({ options: { url, keepAlive: 60_000 } })
     const client = getLastRealtimeClient()
