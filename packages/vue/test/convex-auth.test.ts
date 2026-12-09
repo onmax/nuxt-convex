@@ -13,6 +13,7 @@ import {
 } from './helpers/runtimeHarness'
 
 // After the harness, so the sources load its `convex/browser` mock
+const { useConvexController } = await import('../src/advanced')
 const { convexVueAuth, useConvexAuthActions } = await import('../src/auth')
 const { convexVue, useConvexAuth, useConvexQuery } = await import('../src/index')
 
@@ -105,6 +106,23 @@ describe('convexVueAuth', () => {
     await expect(actions.signIn(api.signInWithEmailPassword, { email: 'a@b.c', password: 'bad' })).resolves.toEqual(failure)
     expect(client.setAuth).not.toHaveBeenCalled()
     expect(auth.isAuthenticated.value).toBe(false)
+  })
+
+  it('rejects pending sign-in when the realtime client is retired and ignores a late session', async () => {
+    const { actions, app, client, storage } = setup()
+    await flush()
+    const { promise, resolve } = Promise.withResolvers<ReturnType<typeof complete>>()
+    client.mutation.mockReturnValueOnce(promise)
+
+    const signIn = actions.signIn(api.signInWithEmailPassword, { email: 'a@b.c', password: 'secret' })
+    expect(client.mutation).toHaveBeenCalledOnce()
+    const rejected = expect(signIn).rejects.toThrow('Convex client was closed before the command completed')
+    app.runWithContext(() => useConvexController()).disconnect()
+    await rejected
+
+    resolve(complete(1))
+    await flush()
+    expect(storage.getItem(namespaced('__convexAuthJWT'))).toBeNull()
   })
 
   it('restores a stored session on load', async () => {
