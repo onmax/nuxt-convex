@@ -1,3 +1,4 @@
+import type { ClientView } from '@convex-dev/auth/ssr'
 import type { FunctionArgs, FunctionReference, FunctionReturnType } from 'convex/server'
 import type { Ref } from 'vue'
 import type { ConvexOauthError, ConvexOauthProvider, SignInMutation } from './internal/convexAuth'
@@ -15,7 +16,7 @@ export type SendMagicLinkResult
     | { success: false, userError: unknown }
 
 export type SignInWithMagicLinkResult<Mutation extends SignInMutation>
-  = | FunctionReturnType<Mutation>
+  = | ClientView<FunctionReturnType<Mutation>>
     | { status: 'error', userError: { error: 'MISSING_SECRET' } }
 
 export interface UseConvexAuthActionsReturn {
@@ -23,7 +24,7 @@ export interface UseConvexAuthActionsReturn {
    * Runs a Convex Auth sign-in mutation, such as `api.auth.signInWithEmailPassword`, and stores the
    * session it mints. Resolves to the mutation's result; check `status` for `'complete'` or `'error'`.
    */
-  signIn: <Mutation extends SignInMutation>(fn: Mutation, args: FunctionArgs<Mutation>) => Promise<FunctionReturnType<Mutation>>
+  signIn: <Mutation extends SignInMutation>(fn: Mutation, args: FunctionArgs<Mutation>) => Promise<ClientView<FunctionReturnType<Mutation>>>
   /** Revokes the session on the server and clears it locally. */
   signOut: () => Promise<void>
   /** Sends a magic link and remembers the browser secret the link needs to sign in on this browser. */

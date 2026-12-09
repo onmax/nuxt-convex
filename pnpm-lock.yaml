@@ -526,6 +526,9 @@ importers:
       '@clerk/nuxt':
         specifier: catalog:playground
         version: 3.1.39(confbox@0.3.1)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.3)(mlly@1.8.2)(oxc-parser@0.151.0)(react@19.3.1)(rolldown@1.2.15)(unplugin@3.4.0(esbuild@0.28.2)(rolldown@1.2.15)(rollup@4.65.0)(vite@8.3.5))(vue@3.5.44(typescript@6.0.3))
+      '@convex-dev/auth':
+        specifier: catalog:convex
+        version: 2.1.0(@standard-schema/spec@1.1.0)(convex@1.48.0(react@19.3.1))(hono@4.13.14)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
       '@nuxtjs/better-auth':
         specifier: catalog:playground
         version: 0.3.19(c91663fdc2a41418dd571a54cfb4d6a1)

@@ -16,6 +16,10 @@ declare module '#nuxt-convex/advanced-runtime' {
   export * from 'vue-convex/advanced'
 }
 
+declare module '#convex/auth' {
+  export * from 'vue-convex/auth'
+}
+
 declare module '#nuxt-convex/storage-runtime' {
   export * from 'vue-convex/storage'
 }

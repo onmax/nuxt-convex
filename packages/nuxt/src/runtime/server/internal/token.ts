@@ -21,6 +21,13 @@ const SESSION_COOKIE_RE = /(?:^|;\s*)[\w.-]*session_token=/
 
 type AnyEvent = any
 
+let cookieProvider: ((event: ConvexServerEvent) => Promise<string | null>) | undefined
+
+/** Set by the Convex Auth server plugin, so this file never imports `@convex-dev/auth` */
+export function setConvexCookieTokenProvider(provider: (event: ConvexServerEvent) => Promise<string | null>): void {
+  cookieProvider = provider
+}
+
 export function getConvexTokenGetter(event: ConvexServerEvent): ConvexTokenGetter {
   // SAFETY: `$convexToken` is declared by a generated type template this file can't see; only this function sets it.
   const context = event.context as { $convexToken?: ConvexTokenGetter }
@@ -52,6 +59,8 @@ async function resolveConvexToken(event: ConvexServerEvent): Promise<string | nu
     return fetchBetterAuthToken(event, headers, auth.basePath)
   if (auth?.provider === 'clerk')
     return fetchClerkToken(event, auth.jwtTemplate ?? 'convex')
+  if (auth?.provider === 'convex-auth' && cookieProvider)
+    return cookieProvider(event)
   return null
 }
 

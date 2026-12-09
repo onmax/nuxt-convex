@@ -70,7 +70,7 @@ describe('runtime config schema', () => {
     expect(updates).toHaveLength(1)
     const json = updates[0]!.public.convex['~standard'].jsonSchema.output({ target: 'draft-2020-12' })
     expect(json.required).toEqual(expect.arrayContaining(['url', 'siteUrl', 'ssr', 'auth']))
-    expect(json.properties.auth.properties.provider.enum).toEqual(['better-auth', 'clerk', 'none'])
+    expect(json.properties.auth.properties.provider.enum).toEqual(['better-auth', 'clerk', 'convex-auth', 'none'])
     expect(json.properties.clientOptions.properties.authRefreshTokenLeewaySeconds.type).toBe('number')
     // Without a URL from the build, the server needs NUXT_PUBLIC_CONVEX_URL
     expect(convex).not.toHaveProperty('url')

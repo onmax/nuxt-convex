@@ -55,5 +55,7 @@ function resolveAuth(input: ConvexConfig['auth'], { betterAuth, clerk }: Resolve
   const proxy = provider === 'better-auth' && (options.proxy ?? (!betterAuth || betterAuth.clientOnly))
   if (provider === 'clerk')
     return { provider, basePath, proxy, jwtTemplate: options.jwtTemplate || 'convex' }
+  if (provider === 'convex-auth')
+    return { provider, basePath, proxy, signIn: options.signIn ?? [], allowedOrigins: options.allowedOrigins ?? [] }
   return { provider, basePath, proxy }
 }

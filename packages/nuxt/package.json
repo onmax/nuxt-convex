@@ -54,6 +54,7 @@
   },
   "peerDependencies": {
     "@clerk/nuxt": ">=3.0.0",
+    "@convex-dev/auth": ">=2.1.0",
     "@convex-dev/r2": ">=0.9.1",
     "convex": ">=1.48.0",
     "nuxt": ">=4.6.0 <6.0.0",
@@ -61,6 +62,9 @@
   },
   "peerDependenciesMeta": {
     "@clerk/nuxt": {
+      "optional": true
+    },
+    "@convex-dev/auth": {
       "optional": true
     },
     "@convex-dev/r2": {
@@ -79,6 +83,7 @@
   },
   "devDependencies": {
     "@clerk/nuxt": "catalog:playground",
+    "@convex-dev/auth": "catalog:convex",
     "@nuxtjs/better-auth": "catalog:playground",
     "nuxt-security": "catalog:test",
     "ofetch": "catalog:",
