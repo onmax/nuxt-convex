@@ -12,8 +12,8 @@ export default defineNuxtPlugin({
   name: 'nuxt-convex:convex-auth',
   dependsOn: ['nuxt-convex'],
   setup(nuxtApp) {
-    // SAFETY: the module writes `public.convex` from resolveConvexOptions() before it registers this plugin.
     const { app, public: { convex } } = useRuntimeConfig()
+    // SAFETY: the module writes `public.convex` from resolveConvexOptions() before it registers this plugin.
     const config = convex as ConvexPublicRuntimeConfig
     const basePath = `${app.baseURL.replace(/\/$/, '')}${config.auth.basePath.replace(/\/$/, '')}`
     nuxtApp.vueApp.use(convexVueAuth, {
