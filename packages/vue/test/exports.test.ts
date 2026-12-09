@@ -1,13 +1,16 @@
+// @vitest-environment node
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { execPath } from 'node:process'
 import { describe, expect, it } from 'vitest'
+import { createApp } from 'vue'
 
 describe('vue-convex exports', async () => {
   it('matches the intended entrypoint surface', async () => {
     const rootExports = await import('../dist/index.mjs')
     const advancedExports = await import('../dist/advanced.mjs')
+    const authExports = await import('../dist/auth.mjs')
     const storageExports = await import('../dist/storage.mjs')
 
     expect(Object.keys(rootExports).sort()).toEqual([
@@ -34,11 +37,23 @@ describe('vue-convex exports', async () => {
       'useConvexController',
       'useConvexHttpClient',
     ])
+    expect(Object.keys(authExports).sort()).toEqual([
+      'convexVueAuth',
+      'useConvexAuthActions',
+    ])
     expect(Object.keys(storageExports).sort()).toEqual([
       'convexVueStorage',
       'useConvexStorage',
       'useConvexUpload',
     ])
+  })
+
+  it('shares the runtime between vue-convex and vue-convex/auth', async () => {
+    const { convexVue } = await import('../dist/index.mjs')
+    const { convexVueAuth } = await import('../dist/auth.mjs')
+    const app = createApp({}).use(convexVue, { url: 'https://test.convex.cloud' })
+
+    expect(() => app.use(convexVueAuth, { ssr: { signInRoute: '/signin', refreshRoute: '/refresh', signOutRoute: '/signout' } })).not.toThrow()
   })
 
   it.each([
@@ -62,6 +77,7 @@ describe('vue-convex exports', async () => {
     expect(rootTypes).not.toContain('useConvexStorage')
     expect(rootTypes).not.toContain('useConvexUpload')
     expect(rootTypes).not.toContain('getHttpClient')
+    expect(rootTypes).not.toContain('@convex-dev/auth')
 
     expect(advancedTypes).not.toContain('CONVEX_VUE_KEY')
     expect(advancedTypes).not.toContain('ConvexRuntimeContext')

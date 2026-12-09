@@ -48,3 +48,4 @@ The letter after the prefix is the area: `C` config, `B` build, `D` deprecation,
 | [`VUE_CONVEX_R0007`](/errors/vue-convex-r0007) | error | The upload response did not include a storageId |
 | [`VUE_CONVEX_R0008`](/errors/vue-convex-r0008) | error | Uploads are only available on the client |
 | [`VUE_CONVEX_R0009`](/errors/vue-convex-r0009) | error | serverAuth.getToken() failed |
+| [`VUE_CONVEX_R0010`](/errors/vue-convex-r0010) | error | Convex Auth is not installed |

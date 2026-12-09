@@ -27,6 +27,12 @@ Exported from `vue-convex/advanced`, and from `#convex/advanced` in Nuxt.
 - [`useConvexClient`](/api-reference/use-convex-client)
 - [`useConvexHttpClient`](/api-reference/use-convex-http-client)
 
+## Auth entrypoint
+
+Exported from `vue-convex/auth` (ESM only). Needs `@convex-dev/auth`.
+
+- [`useConvexAuthActions`](/api-reference/use-convex-auth-actions), with the `convexVueAuth` plugin
+
 ## Storage entrypoint
 
 Exported from `vue-convex/storage`, and from `#convex/storage` in Nuxt with `storage: true`.
