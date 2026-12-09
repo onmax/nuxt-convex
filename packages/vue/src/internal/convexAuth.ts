@@ -68,7 +68,7 @@ export interface ConvexAuthSession {
   client: AuthClient
   state: ShallowRef<AuthState>
   oauthError: ShallowRef<ConvexOauthError | null>
-  signIn: <Mutation extends SignInMutation>(fn: Mutation, args: FunctionArgs<Mutation>) => Promise<FunctionReturnType<Mutation>>
+  signIn: <Mutation extends SignInMutation>(fn: Mutation, args: FunctionArgs<Mutation>) => Promise<ClientView<FunctionReturnType<Mutation>>>
   /** Runs a mutation that mints no session straight against Convex, bypassing the SSR proxy. */
   mutation: <Mutation extends FunctionReference<'mutation', 'public'>>(fn: Mutation, args: FunctionArgs<Mutation>) => Promise<FunctionReturnType<Mutation>>
   /** The token storage, namespaced like the session's keys. */
@@ -190,8 +190,8 @@ export function createConvexAuthSession(context: ConvexRuntimeContext, options: 
     const result = await runSignIn(fn, args)
     if (result.status === 'complete')
       await client.setSession(result.tokens)
-    // SAFETY: `result` is what `fn` returned; `runSignIn` only widened it to the envelope.
-    return result as FunctionReturnType<typeof fn>
+    // SAFETY: `runSignIn` widened the mutation's result to the client-visible envelope.
+    return result as ClientView<FunctionReturnType<typeof fn>>
   }
 
   const oauthError = shallowRef<ConvexOauthError | null>(null)
