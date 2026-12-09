@@ -50,6 +50,8 @@ describe('runtime config schema', () => {
       { clientOptions: { verbose: true, logger: false, authRefreshTokenLeewaySeconds: 30 } },
       { auth: { provider: 'better-auth', basePath: '/auth', proxy: false } },
       { auth: false },
+      { keepAlive: 30_000 },
+      { keepAlive: false },
     ]
     for (const options of configs)
       expect(v.safeParse(convexPublicRuntimeConfigSchema, resolveConvexOptions(options, { env: {} }).runtime).issues).toBeUndefined()
@@ -68,7 +70,7 @@ describe('runtime config schema', () => {
     expect(updates).toHaveLength(1)
     const json = updates[0]!.public.convex['~standard'].jsonSchema.output({ target: 'draft-2020-12' })
     expect(json.required).toEqual(expect.arrayContaining(['url', 'siteUrl', 'ssr', 'auth']))
-    expect(json.properties.auth.properties.provider.enum).toEqual(['better-auth', 'convex-auth', 'none'])
+    expect(json.properties.auth.properties.provider.enum).toEqual(['better-auth', 'clerk', 'convex-auth', 'none'])
     expect(json.properties.clientOptions.properties.authRefreshTokenLeewaySeconds.type).toBe('number')
     // Without a URL from the build, the server needs NUXT_PUBLIC_CONVEX_URL
     expect(convex).not.toHaveProperty('url')

@@ -2,6 +2,7 @@ import type { NuxtRequestEvent, RequestEvent } from 'nuxt/server'
 import type { ConvexPublicRuntimeConfig } from '../../../types/config'
 import { getRequestHeaders, serverFetch, useRuntimeConfig, useServerHooks } from 'nuxt/server'
 import { authWarnings } from './auth-diagnostics'
+import { fetchClerkToken } from './clerk'
 
 /** An h3 event (Nitro handlers) or a portable `nuxt/server` event */
 export type ConvexServerEvent = NuxtRequestEvent | RequestEvent
@@ -56,6 +57,8 @@ async function resolveConvexToken(event: ConvexServerEvent): Promise<string | nu
   const auth = (useRuntimeConfig().public.convex as ConvexPublicRuntimeConfig | undefined)?.auth
   if (auth?.provider === 'better-auth')
     return fetchBetterAuthToken(event, headers, auth.basePath)
+  if (auth?.provider === 'clerk')
+    return fetchClerkToken(event, auth.jwtTemplate ?? 'convex')
   if (auth?.provider === 'convex-auth' && cookieProvider)
     return cookieProvider(event)
   return null

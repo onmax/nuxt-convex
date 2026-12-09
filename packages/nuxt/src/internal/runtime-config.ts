@@ -18,6 +18,8 @@ export const convexPublicRuntimeConfigSchema = v.object({
   ssr: v.boolean(),
   storage: v.boolean(),
   r2: v.boolean(),
+  /** `0` is off */
+  keepAlive: v.number(),
   clientOptions: v.object({
     verbose: v.optional(v.boolean()),
     unsavedChangesWarning: v.optional(v.boolean()),
@@ -29,10 +31,12 @@ export const convexPublicRuntimeConfigSchema = v.object({
     logger: v.optional(v.boolean()),
   } satisfies ClientOptionSchemas),
   auth: v.object({
-    provider: v.picklist(['better-auth', 'convex-auth', 'none']),
+    provider: v.picklist(['better-auth', 'clerk', 'convex-auth', 'none']),
     basePath: v.string(),
     proxy: v.boolean(),
+    jwtTemplate: v.optional(v.string()),
     signIn: v.optional(v.array(v.string())),
+    allowedOrigins: v.optional(v.array(v.string())),
   }),
 })
 

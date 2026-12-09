@@ -20,11 +20,12 @@ export interface ConvexAuthConfig {
   /**
    * Built-in token provider used for SSR, the server helpers and the browser client.
    * `'better-auth'` exchanges the Better Auth session cookie for a Convex JWT (`@convex-dev/better-auth`).
+   * `'clerk'` asks the Clerk session (`@clerk/nuxt`) for a Convex JWT.
    * `'convex-auth'` keeps a Convex Auth (`@convex-dev/auth`) session in httpOnly cookies.
    * With `false`, supply tokens through the `convex:token` server hook.
-   * @default 'better-auth' when `@nuxtjs/better-auth` is installed, otherwise `false`
+   * @default 'better-auth' when `@nuxtjs/better-auth` is installed, else 'clerk' when `@clerk/nuxt` is, otherwise `false`
    */
-  provider?: 'better-auth' | 'convex-auth' | false
+  provider?: 'better-auth' | 'clerk' | 'convex-auth' | false
   /**
    * Auth base path. Better Auth's Convex token is read from `<basePath>/convex/token`;
    * Convex Auth's routes are `<basePath>/signin`, `<basePath>/refresh` and `<basePath>/signout`.
@@ -36,11 +37,18 @@ export interface ConvexAuthConfig {
    * such as `'auth:signInWithUsernamePassword'`. Any other function is refused.
    */
   signIn?: string[]
+  /** Additional trusted origins for Convex Auth POSTs, such as the public origin behind a reverse proxy. */
+  allowedOrigins?: string[]
   /**
    * Proxy `<basePath>/**` to the Convex site URL, where Better Auth runs as a Convex component.
    * @default true with the better-auth provider, unless `@nuxtjs/better-auth` runs its own server (`auth.clientOnly: false`)
    */
   proxy?: boolean
+  /**
+   * Clerk JWT template the Convex token is issued from. Skipped when Clerk's Convex integration already issues session tokens for Convex.
+   * @default 'convex'
+   */
+  jwtTemplate?: string
 }
 
 export interface ConvexConfig {
@@ -68,10 +76,23 @@ export interface ConvexConfig {
   storage?: boolean
   /** Enable Cloudflare R2 integration */
   r2?: boolean
+  /**
+   * Milliseconds to keep a query subscribed after its last component unmounts, so navigating back
+   * renders the cached result without a pending state. Held queries keep running on the server.
+   * Each query can override it with its `keepAlive` option.
+   * @default false
+   */
+  keepAlive?: number | false
   /** Options passed to the browser `ConvexClient` */
   clientOptions?: ConvexClientConfig
   /** Authentication integration. `false` disables the built-in provider, proxy and client plugin. */
   auth?: boolean | ConvexAuthConfig
+  /**
+   * With `nuxt-security` 2.7.0 or later, add the Convex origins to its Content-Security-Policy
+   * (`connect-src`, and `img-src` / `media-src` with `storage`). `false` leaves the policy untouched.
+   * @default true
+   */
+  csp?: boolean
   /**
    * Add a Convex tab to Nuxt DevTools
    * @default true

@@ -25,6 +25,12 @@ describe('resolveConvexOptions', () => {
     expect(resolveConvexOptions({ server: false, ssr: true }, { env: {} }).runtime.ssr).toBe(true)
   })
 
+  it('writes keepAlive as milliseconds, 0 when off', () => {
+    expect(resolveConvexOptions({}, { env: {} }).runtime.keepAlive).toBe(0)
+    expect(resolveConvexOptions({ keepAlive: 5000 }, { env: {} }).runtime.keepAlive).toBe(5000)
+    expect(resolveConvexOptions({ keepAlive: false }, { env: {} }).runtime.keepAlive).toBe(0)
+  })
+
   it('passes client options through', () => {
     expect(resolveConvexOptions({ clientOptions: { verbose: true, logger: false } }, { env: {} }).runtime.clientOptions).toEqual({ verbose: true, logger: false })
   })
@@ -40,7 +46,19 @@ describe('resolveConvexOptions', () => {
     expect(auth({ auth: { proxy: false } }, { clientOnly: true }).proxy).toBe(false)
     expect(auth({ auth: false }, { clientOnly: true })).toEqual({ provider: 'none', basePath: '/api/auth', proxy: false })
     expect(auth({ auth: { provider: false, proxy: true } }, { clientOnly: true }).proxy).toBe(false)
-    expect(auth({ auth: { provider: 'convex-auth', proxy: true } }, { clientOnly: true })).toEqual({ provider: 'convex-auth', basePath: '/api/auth', proxy: false, signIn: [] })
+    expect(auth({ auth: { provider: 'convex-auth', proxy: true } }, { clientOnly: true })).toEqual({ provider: 'convex-auth', basePath: '/api/auth', proxy: false, signIn: [], allowedOrigins: [] })
     expect(auth({ auth: { provider: 'convex-auth', signIn: ['auth:signInWithUsernamePassword'] } }).signIn).toEqual(['auth:signInWithUsernamePassword'])
+    expect(auth({ auth: { provider: 'convex-auth', allowedOrigins: ['https://app.example'] } }).allowedOrigins).toEqual(['https://app.example'])
+  })
+
+  it('picks Clerk when @clerk/nuxt is installed, after Better Auth', () => {
+    const auth = (options: Parameters<typeof resolveConvexOptions>[0], ctx: { betterAuth?: { clientOnly: boolean }, clerk?: boolean } = {}) =>
+      resolveConvexOptions(options, { env: {}, ...ctx }).runtime.auth
+
+    expect(auth({}, { clerk: true })).toEqual({ provider: 'clerk', basePath: '/api/auth', proxy: false, jwtTemplate: 'convex' })
+    expect(auth({ auth: { jwtTemplate: 'app' } }, { clerk: true }).jwtTemplate).toBe('app')
+    expect(auth({}, { clerk: true, betterAuth: { clientOnly: true } }).provider).toBe('better-auth')
+    expect(auth({ auth: { provider: 'clerk' } }, { clerk: true, betterAuth: { clientOnly: true } })).toEqual({ provider: 'clerk', basePath: '/api/auth', proxy: false, jwtTemplate: 'convex' })
+    expect(auth({ auth: false }, { clerk: true }).provider).toBe('none')
   })
 })

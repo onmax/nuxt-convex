@@ -1,7 +1,7 @@
 import type { AuthCookieOptions, CookieStore, ExposedSignInFn, RefreshSessionFn, SignOutFn } from '@convex-dev/auth/ssr'
 import type { ConvexPublicRuntimeConfig } from '../../../types/config'
 import type { ConvexServerEvent } from './token'
-import { ServerAuthSession, setupConvexAuthServer } from '@convex-dev/auth/ssr'
+import { createServerAuthChecker, ServerAuthSession, setupConvexAuthServer } from '@convex-dev/auth/ssr'
 import { ConvexHttpClient } from 'convex/browser'
 import { makeFunctionReference } from 'convex/server'
 import { deleteCookie, getCookie, getRequestProtocol, setCookie, useRuntimeConfig } from 'nuxt/server'
@@ -13,6 +13,7 @@ type AnyEvent = any
 const refreshSession = makeFunctionReference<'mutation'>('auth:refreshSession') as RefreshSessionFn
 // SAFETY: as above.
 const signOut = makeFunctionReference<'mutation'>('auth:signOut') as SignOutFn
+const isAuthenticated = makeFunctionReference<'query', Record<string, never>, boolean>('auth:isAuthenticated')
 
 type ConvexAuthServer = ReturnType<typeof setupConvexAuthServer>
 const servers = new Map<boolean, ConvexAuthServer>()
@@ -40,6 +41,7 @@ export function useConvexAuthServer(event: ConvexServerEvent): ConvexAuthServer 
       signOut,
       // SAFETY: the app lists functions that return Convex Auth's sign-in envelope; the proxy only compares their names.
       signIn: (auth.signIn ?? []).map(name => makeFunctionReference<'mutation'>(name) as ExposedSignInFn),
+      allowedOrigins: auth.allowedOrigins,
       cookieOptions: options,
     })
     servers.set(options.secure, server)
@@ -62,5 +64,10 @@ export async function getConvexAuthToken(event: ConvexServerEvent): Promise<stri
     cookies,
     cookieOptions: cookieOptions(event),
   })
-  return await session.getToken()
+  const token = await session.getToken()
+  if (!token)
+    return null
+
+  const checkSession = createServerAuthChecker({ convexUrl: config().url, isAuthenticated })
+  return await checkSession(token) ? token : null
 }

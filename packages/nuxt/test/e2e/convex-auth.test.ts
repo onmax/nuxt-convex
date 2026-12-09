@@ -12,10 +12,11 @@ function text(html: string, id: string): string | undefined {
 describe('convex-auth provider', () => {
   const fixture = setupSubprocessE2E({
     rootDir,
-    env: serverUrl => ({ NUXT_PUBLIC_CONVEX_URL: serverUrl.replace(/\/$/, '') }),
+    readyPath: '/portal/',
+    env: serverUrl => ({ NUXT_APP_BASE_URL: '/portal/', NUXT_PUBLIC_CONVEX_URL: `${serverUrl}portal` }),
   })
 
-  const post = (path: string, init: { body?: unknown, cookie?: string, origin?: string } = {}): Promise<Response> => fetch(fixture.url(path), {
+  const post = (path: string, init: { body?: unknown, cookie?: string, origin?: string } = {}): Promise<Response> => fetch(fixture.url(`/portal${path}`), {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
@@ -41,8 +42,15 @@ describe('convex-auth provider', () => {
     expect((await post('/api/auth/signin?path=/api/mutation', { body: signInCall('secret'), origin: 'https://evil.example' })).status).toBe(403)
   })
 
+  it('accepts a configured public origin behind a proxy on all three routes', async () => {
+    const origin = 'https://app.example.com'
+    expect((await post('/api/auth/signin?path=/api/mutation', { body: signInCall('secret'), origin })).status).toBe(200)
+    expect((await post('/api/auth/refresh', { cookie: '__convexAuthRefreshToken=refresh-1', origin })).status).toBe(200)
+    expect((await post('/api/auth/signout', { cookie: '__convexAuthRefreshToken=refresh-2', origin })).status).toBe(200)
+  })
+
   it('renders SSR as the signed-in user from the refresh cookie, without tokens in the HTML', async () => {
-    const response = await fetch(fixture.url('/'), { headers: { cookie: '__convexAuthRefreshToken=refresh-1' } })
+    const response = await fetch(fixture.url('/portal/'), { headers: { cookie: '__convexAuthRefreshToken=refresh-1' } })
     const html = await response.text()
     const cookies = response.headers.getSetCookie()
     const accessToken = cookies.find(cookie => cookie.startsWith('__convexAuthJWT='))?.split(';')[0]?.split('=')[1]
@@ -60,7 +68,7 @@ describe('convex-auth provider', () => {
 
   it('uses a fresh access-token cookie as is', async () => {
     const token = fakeAccessToken('user-1')
-    const response = await fetch(fixture.url('/'), { headers: { cookie: `__convexAuthJWT=${token}` } })
+    const response = await fetch(fixture.url('/portal/'), { headers: { cookie: `__convexAuthJWT=${token}` } })
     const html = await response.text()
 
     expect(text(html, 'whoami')).toBe('user-1')
@@ -68,8 +76,17 @@ describe('convex-auth provider', () => {
     expect(response.headers.getSetCookie()).toEqual([])
   })
 
+  it('renders anonymously when an unexpired access cookie belongs to a revoked session', async () => {
+    const token = fakeAccessToken('revoked-user')
+    const response = await fetch(fixture.url('/portal/'), { headers: { cookie: `__convexAuthJWT=${token}` } })
+    const html = await response.text()
+
+    expect(text(html, 'whoami')).toBe('anonymous')
+    expect(text(html, 'signed-out')).toBe('signed-out')
+  })
+
   it('renders anonymously without a session', async () => {
-    const response = await fetch(fixture.url('/'), { headers: { cookie: '__convexAuthRefreshToken=revoked' } })
+    const response = await fetch(fixture.url('/portal/'), { headers: { cookie: '__convexAuthRefreshToken=revoked' } })
     const html = await response.text()
 
     expect(text(html, 'whoami')).toBe('anonymous')

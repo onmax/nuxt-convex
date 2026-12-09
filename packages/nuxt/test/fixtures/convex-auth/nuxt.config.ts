@@ -5,6 +5,6 @@ export default defineNuxtConfig({
   modules: [NuxtConvex],
   convex: {
     url: 'http://127.0.0.1:3210',
-    auth: { provider: 'convex-auth', signIn: ['auth:signInWithUsernamePassword'] },
+    auth: { provider: 'convex-auth', signIn: ['auth:signInWithUsernamePassword'], allowedOrigins: ['https://app.example.com'] },
   },
 })

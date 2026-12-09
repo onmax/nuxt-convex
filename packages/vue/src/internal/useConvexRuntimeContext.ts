@@ -1,5 +1,3 @@
-import type { ConvexClient } from 'convex/browser'
-import type { ShallowRef } from 'vue'
 import type { ConvexRuntimeContext } from './runtime'
 import { hasInjectionContext, inject } from 'vue'
 import { errors } from './diagnostics'
@@ -13,12 +11,6 @@ export function useConvexRuntimeContext(): ConvexRuntimeContext {
   if (!context)
     throw errors.VUE_CONVEX_R0002()
   return context
-}
-
-export function requireRealtimeClient(clientRef: ShallowRef<ConvexClient | undefined>): ConvexClient {
-  if (!clientRef.value)
-    throw errors.VUE_CONVEX_R0003()
-  return clientRef.value
 }
 
 export function normalizeError(err: unknown): Error {

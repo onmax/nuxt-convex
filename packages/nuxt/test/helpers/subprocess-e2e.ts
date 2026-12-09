@@ -12,6 +12,7 @@ import { afterAll, beforeAll } from 'vitest'
 interface SubprocessE2EOptions {
   rootDir: string
   server?: boolean
+  readyPath?: string
   /** Extra runtime env for the server, given its URL. */
   env?: (serverUrl: string) => NodeJS.ProcessEnv
 }
@@ -154,7 +155,7 @@ export function setupSubprocessE2E(options: SubprocessE2EOptions): SubprocessE2E
         throw error
       })
 
-      await waitForServer(serverUrl)
+      await waitForServer(joinURL(serverUrl, options.readyPath ?? '/'))
     }
   }, 120000)
 
