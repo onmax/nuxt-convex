@@ -166,7 +166,7 @@ describe('useConvexQuery', () => {
   it('does not resubscribe for deep-equal args and subscribes before unsubscribing', async () => {
     const harness = createHarness({ options: { url } })
     const client = getLastRealtimeClient()
-    const subscribe = client.onUpdate.getMockImplementation() as (...args: unknown[]) => () => void
+    const subscribe = client.onUpdate.getMockImplementation()!
     const log: string[] = []
     client.onUpdate.mockImplementation((query, args, onResult, onError) => {
       log.push(`subscribe:${args.userId}`)

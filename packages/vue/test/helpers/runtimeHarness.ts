@@ -1,5 +1,5 @@
 import type { ConnectionState } from 'convex/browser'
-import type { PaginationOptions, PaginationResult } from 'convex/server'
+import type { FunctionReference, PaginationOptions, PaginationResult } from 'convex/server'
 import { makeFunctionReference } from 'convex/server'
 import { vi } from 'vitest'
 import { createApp, effectScope } from 'vue'
@@ -24,7 +24,12 @@ export interface MockRealtimeClient {
   connectionStateValue: ConnectionState
   listeners: QueryListener[]
   mutation: ReturnType<typeof vi.fn>
-  onUpdate: ReturnType<typeof vi.fn>
+  onUpdate: ReturnType<typeof vi.fn<(
+    query: FunctionReference<'query'>,
+    args: QueryListener['args'],
+    onResult: QueryListener['onResult'],
+    onError: QueryListener['onError'],
+  ) => () => void>>
   options: unknown
   setAuth: ReturnType<typeof vi.fn>
   subscribeToConnectionState: ReturnType<typeof vi.fn>
