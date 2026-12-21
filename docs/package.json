@@ -14,8 +14,6 @@
     "@nuxt/devtools-kit": "catalog:nuxt",
     "@nuxt/fonts": "catalog:",
     "@nuxt/ui": "catalog:",
-    "@vercel/analytics": "catalog:",
-    "@vercel/speed-insights": "catalog:",
     "docus": "catalog:",
     "nuxt": "catalog:",
     "tailwindcss": "catalog:",
