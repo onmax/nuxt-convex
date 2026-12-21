@@ -1,5 +1,5 @@
 import type { Ref } from 'vue'
-import { shallowReadonly, shallowRef } from 'vue'
+import { computed, shallowReadonly, shallowRef } from 'vue'
 import { errors } from './internal/diagnostics'
 import { normalizeError, useConvexRuntimeContext } from './internal/useConvexRuntimeContext'
 import { useConvexStorage } from './useConvexStorage'
@@ -21,23 +21,31 @@ export interface UseConvexUploadReturn {
 }
 
 function post(url: string, file: File, signal: AbortSignal | undefined, onProgress: (loaded: number, total: number) => void): Promise<string> {
+  if (signal?.aborted)
+    return Promise.reject(signal.reason ?? new DOMException('Upload aborted', 'AbortError'))
+
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     const onAbort = (): void => xhr.abort()
+    const cleanup = (): void => signal?.removeEventListener('abort', onAbort)
     xhr.open('POST', url)
     xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream')
     xhr.upload.onprogress = event => onProgress(event.loaded, event.lengthComputable ? event.total : file.size)
     xhr.onload = () => {
-      signal?.removeEventListener('abort', onAbort)
+      cleanup()
       if (xhr.status >= 200 && xhr.status < 300)
         resolve(xhr.responseText)
       else
         reject(new Error(`[vue-convex/storage] Upload failed: ${xhr.status} ${xhr.statusText}`))
     }
-    xhr.onerror = () => reject(new Error('[vue-convex/storage] Upload failed: network error'))
-    xhr.onabort = () => reject(signal?.reason ?? new DOMException('Upload aborted', 'AbortError'))
-    if (signal?.aborted)
-      return onAbort()
+    xhr.onerror = () => {
+      cleanup()
+      reject(new Error('[vue-convex/storage] Upload failed: network error'))
+    }
+    xhr.onabort = () => {
+      cleanup()
+      reject(signal?.reason ?? new DOMException('Upload aborted', 'AbortError'))
+    }
     signal?.addEventListener('abort', onAbort, { once: true })
     xhr.send(file)
   })
@@ -55,13 +63,17 @@ function parseStorageId(body: string): string {
 export function useConvexUpload(options: UseConvexUploadOptions = {}): UseConvexUploadReturn {
   const { isServer } = useConvexRuntimeContext()
   const storage = useConvexStorage()
-  const isUploading = shallowRef(false)
+  const activeUploads = shallowRef(0)
+  const isUploading = computed(() => activeUploads.value > 0)
   const progress = shallowRef(0)
   const error = shallowRef<Error | null>(null)
+  let latest = 0
 
-  const fail = (err: unknown): null => {
-    error.value = normalizeError(err)
-    options.onError?.(error.value)
+  const fail = (err: unknown, uploadId?: number): null => {
+    const normalized = normalizeError(err)
+    if (uploadId === undefined || uploadId === latest)
+      error.value = normalized
+    options.onError?.(normalized)
     return null
   }
 
@@ -70,7 +82,8 @@ export function useConvexUpload(options: UseConvexUploadOptions = {}): UseConvex
       if (isServer)
         return fail(errors.VUE_CONVEX_R0008())
 
-      isUploading.value = true
+      const uploadId = ++latest
+      activeUploads.value += 1
       progress.value = 0
       error.value = null
 
@@ -78,23 +91,25 @@ export function useConvexUpload(options: UseConvexUploadOptions = {}): UseConvex
         const uploadUrl = await (options.generateUploadUrl ?? storage.generateUploadUrl)()
         signal?.throwIfAborted()
         const body = await post(uploadUrl, file, signal, (loaded, total) => {
-          progress.value = total > 0 ? Math.min(99, Math.round((loaded / total) * 100)) : 0
+          if (uploadId === latest)
+            progress.value = total > 0 ? Math.min(99, Math.round((loaded / total) * 100)) : 0
           options.onProgress?.({ loaded, total })
         })
 
         const storageId = parseStorageId(body)
-        progress.value = 100
+        if (uploadId === latest)
+          progress.value = 100
         await options.onSuccess?.(storageId, file)
         return storageId
       }
       catch (err) {
-        return fail(err)
+        return fail(err, uploadId)
       }
       finally {
-        isUploading.value = false
+        activeUploads.value -= 1
       }
     },
-    isUploading: shallowReadonly(isUploading),
+    isUploading,
     progress: shallowReadonly(progress),
     error: shallowReadonly(error),
   }

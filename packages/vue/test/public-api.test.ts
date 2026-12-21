@@ -336,4 +336,126 @@ describe('vue-convex public API', () => {
 
     harness.stop()
   })
+
+  it('keeps upload state accurate across overlapping uploads and removes abort listeners on network error', async () => {
+    const firstUrl = Promise.withResolvers<string>()
+    const secondUrl = Promise.withResolvers<string>()
+    const xhrs: Array<{
+      finish: (status: number, body: unknown) => void
+      failNetwork: () => void
+      progress: (loaded: number, total: number) => void
+    }> = []
+
+    class ControlledXhr {
+      status = 0
+      statusText = ''
+      responseText = ''
+      upload: { onprogress?: (event: { loaded: number, total: number, lengthComputable: boolean }) => void } = {}
+      onload?: () => void
+      onerror?: () => void
+      onabort?: () => void
+      abortCalls = 0
+      open(): void {}
+      setRequestHeader(): void {}
+      abort(): void {
+        this.abortCalls++
+        queueMicrotask(() => this.onabort?.())
+      }
+
+      send(): void {
+        xhrs.push({
+          finish: (status, body) => {
+            this.status = status
+            this.responseText = JSON.stringify(body)
+            this.onload?.()
+          },
+          failNetwork: () => {
+            this.onerror?.()
+          },
+          progress: (loaded, total) => {
+            this.upload.onprogress?.({ loaded, total, lengthComputable: true })
+          },
+        })
+      }
+    }
+    const instances: ControlledXhr[] = []
+    class TrackedXhr extends ControlledXhr {
+      constructor() {
+        super()
+        instances.push(this)
+      }
+    }
+    vi.stubGlobal('XMLHttpRequest', TrackedXhr)
+
+    const harness = createHarness({
+      options: { url: 'https://test.convex.cloud' },
+      storageOptions: storageRefs,
+    })
+    const client = getLastRealtimeClient()
+    client.mutation
+      .mockReturnValueOnce(firstUrl.promise)
+      .mockReturnValueOnce(secondUrl.promise)
+
+    const upload = harness.run(() => storage.useConvexUpload())
+    const fileA = new globalThis.File(['a'], 'a.txt', { type: 'text/plain' })
+    const fileB = new globalThis.File(['b'], 'b.txt', { type: 'text/plain' })
+    const controllerA = new AbortController()
+
+    const first = upload.upload(fileA, { signal: controllerA.signal })
+    const second = upload.upload(fileB)
+
+    firstUrl.resolve('https://upload.convex.dev/a')
+    secondUrl.resolve('https://upload.convex.dev/b')
+    await vi.waitFor(() => expect(xhrs).toHaveLength(2))
+
+    xhrs[1]!.progress(4, 10)
+    expect(upload.progress.value).toBe(40)
+
+    // Stale upload A reports progress and then fails with a network error while upload B is still running.
+    xhrs[0]!.progress(1, 10)
+    expect(upload.progress.value).toBe(40)
+    xhrs[0]!.failNetwork()
+    await expect(first).resolves.toBeNull()
+
+    expect(upload.isUploading.value).toBe(true)
+    expect(upload.error.value).toBeNull()
+
+    // Aborting controllerA after upload A already failed must not invoke xhr.abort() on the finished XHR.
+    controllerA.abort()
+    expect(instances[0]!.abortCalls).toBe(0)
+
+    xhrs[1]!.finish(200, { storageId: 'storage-b' })
+    await expect(second).resolves.toBe('storage-b')
+    expect(upload.isUploading.value).toBe(false)
+    expect(upload.progress.value).toBe(100)
+    expect(upload.error.value).toBeNull()
+
+    harness.stop()
+  })
+
+  it('ignores stale errors from an earlier overlapping mutation call', async () => {
+    const first = Promise.withResolvers<string>()
+    const second = Promise.withResolvers<string>()
+    const harness = createHarness({ options: { url: 'https://test.convex.cloud' } })
+    const client = getLastRealtimeClient()
+    client.mutation
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise)
+
+    const mutation = harness.run(() => root.useConvexMutation(mutationRef))
+    const call1 = mutation.mutate({ title: 'first' })
+    const call2 = mutation.mutate({ title: 'second' })
+
+    second.resolve('ok')
+    await expect(call2).resolves.toBe('ok')
+    expect(mutation.isPending.value).toBe(true)
+    expect(mutation.error.value).toBeNull()
+
+    first.reject(new Error('stale failure'))
+    await expect(call1).rejects.toThrow('stale failure')
+    expect(mutation.isPending.value).toBe(false)
+    expect(mutation.error.value).toBeNull()
+
+    harness.stop()
+  })
 })
