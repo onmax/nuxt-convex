@@ -144,9 +144,9 @@ describe('nuxt-convex', () => {
     const storageModule = readFileSync(join(fixture.buildDir(), 'convex/storage.mjs'), 'utf8')
     const advancedModule = readFileSync(join(fixture.buildDir(), 'convex/advanced.mjs'), 'utf8')
 
-    expect(rootModule).toMatch(/dist\/index\.mjs'/)
-    expect(storageModule).toMatch(/dist\/storage\.mjs'/)
-    expect(advancedModule).toMatch(/dist\/advanced\.mjs'/)
+    expect(rootModule).toMatch(/dist\/index\.mjs"/)
+    expect(storageModule).toMatch(/dist\/storage\.mjs"/)
+    expect(advancedModule).toMatch(/dist\/advanced\.mjs"/)
     expect(rootModule).not.toContain('/src/')
   })
 
