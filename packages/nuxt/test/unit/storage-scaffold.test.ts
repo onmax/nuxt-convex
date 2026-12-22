@@ -5,7 +5,7 @@ describe('storage scaffold', () => {
   const contents = buildStorageFunctions('../_generated/server')
 
   it('requires a signed-in user in every function', () => {
-    expect(contents).toContain(`from '../_generated/server'`)
+    expect(contents).toContain('from "../_generated/server"')
     expect(contents).toContain('await ctx.auth.getUserIdentity()')
     expect(contents).toContain('ownership')
     expect(contents.match(/await requireIdentity\(ctx\)/g)).toHaveLength(3)

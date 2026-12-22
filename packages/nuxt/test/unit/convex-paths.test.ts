@@ -1,10 +1,12 @@
 import type { Nuxt } from '@nuxt/schema'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { stripTypeScriptTypes } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { resolve } from 'pathe'
 import { describe, expect, it } from 'vitest'
 import { resolveConvexRoot, resolveStorageServerImportPath } from '../../src/internal/convex-paths'
+import { buildStorageFunctions } from '../../src/internal/storage-scaffold'
 
 function createNuxt(projectRoot: string, layers: string[]): Nuxt {
   return {
@@ -115,8 +117,8 @@ describe('resolveConvexRoot', () => {
     chmodSync(baseConvexDir, 0o755)
   }))
 
-  it('computes storage imports relative to the authoritative generated server path', () => withTempLayers((projectRoot) => {
-    const dependencyLayer = join(projectRoot, 'node_modules', 'acme-layer')
+  it('generates valid storage imports when the layer path contains an apostrophe', () => withTempLayers((projectRoot, baseRoot) => {
+    const dependencyLayer = join(baseRoot, 'team\'s workspace', 'node_modules', 'acme-layer')
     const generatedServerPath = join(dependencyLayer, 'convex', '_generated', 'server.ts')
     mkdirSync(join(dependencyLayer, 'convex', '_generated'), { recursive: true })
     writeFileSync(generatedServerPath, 'export const mutation = null\nexport const query = null\n')
@@ -127,5 +129,6 @@ describe('resolveConvexRoot', () => {
 
     expect(resolvedImportPath).toBe(join(dependencyLayer, 'convex', '_generated', 'server'))
     expect(existsSync(`${resolvedImportPath}.ts`)).toBe(true)
+    expect(stripTypeScriptTypes(buildStorageFunctions(importPath))).toContain(importPath)
   }))
 })
