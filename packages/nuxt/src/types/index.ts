@@ -8,6 +8,7 @@ export type {
   ConvexServerAuth,
   ConvexVueOptions,
   QueryAuthMode,
+  QueryEntry,
   QueryStatus,
   UseConvexActionReturn,
   UseConvexAuthOptions,
@@ -17,6 +18,9 @@ export type {
   UseConvexMutationReturn,
   UseConvexPaginatedQueryOptions,
   UseConvexPaginatedQueryReturn,
+  UseConvexQueriesOptions,
+  UseConvexQueriesReturn,
+  UseConvexQueryArgs,
   UseConvexQueryOptions,
   UseConvexQueryReturn,
 } from 'vue-convex'
