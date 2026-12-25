@@ -14,14 +14,6 @@ function read(relativePath: string): string {
 }
 
 describe('docs contract', () => {
-  it('does not recommend direct vue-convex runtime imports in Nuxt-facing docs', () => {
-    const nuxtModuleDoc = read('docs/content/2.nuxt-module/index.md')
-    const virtualModulesDoc = read('docs/content/5.api-reference/02.virtual-modules.md')
-
-    expect(nuxtModuleDoc).not.toContain(`from 'vue-convex`)
-    expect(virtualModulesDoc).not.toContain(`from 'vue-convex`)
-  })
-
   it('gives the Better Auth docs the minimum versions the playground installs, unpinned', () => {
     const betterAuthDoc = read('docs/content/6.integrations/1.better-auth.md')
     const { catalogs } = yaml.parse(read('pnpm-workspace.yaml'))

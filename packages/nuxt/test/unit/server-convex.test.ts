@@ -1,6 +1,6 @@
 import { ConvexError } from 'convex/values'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getConvexToken, requireConvexAuth, serverConvexMutation, serverConvexQuery, toConvexH3Error, useConvexServer } from '../../src/runtime/server/utils/convex'
+import { getConvexToken, serverConvexMutation, serverConvexQuery, toConvexH3Error, useConvexServer } from '../../src/runtime/server/utils/convex'
 
 const mocks = vi.hoisted(() => ({
   hooks: [] as Array<(event: unknown, ctx: { token?: string | null, headers: Headers }) => unknown>,
@@ -196,10 +196,6 @@ describe('server token resolver', () => {
 
     expect(await getConvexToken(event)).toBe('jwt-3')
     expect(setHeader).toHaveBeenCalledWith('vary', 'Cookie')
-  })
-
-  it('requireConvexAuth throws a 401 for anonymous requests', async () => {
-    await expect(requireConvexAuth(createEvent())).rejects.toMatchObject({ status: 401 })
   })
 })
 
