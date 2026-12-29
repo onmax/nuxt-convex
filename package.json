@@ -23,7 +23,8 @@
     "typecheck": "pnpm --filter vue-convex typecheck && pnpm --filter nuxt-convex typecheck",
     "check:doctor": "pnpm playground:prepare && pnpm --filter docs exec nuxi prepare && vite-doctor . --max-warnings 0 --format text",
     "test": "pnpm --filter vue-convex test && pnpm --filter nuxt-convex test",
-    "validate:packages": "pnpm build && publint packages/vue && publint packages/nuxt",
+    "validate:packages": "pnpm build && pnpm lint:packages",
+    "lint:packages": "publint packages/vue && publint packages/nuxt",
     "preview:packages": "mkdir -p .artifacts && pnpm --filter vue-convex pack --pack-destination .artifacts && pnpm --filter nuxt-convex pack --pack-destination .artifacts"
   },
   "devDependencies": {

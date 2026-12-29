@@ -48,7 +48,8 @@
     "dev:build": "nuxi build ../../playground",
     "dev:prepare": "nuxt-module-build build --stub && nuxt-module-build prepare",
     "playground:prepare": "nuxi prepare ../../playground",
-    "test": "nuxt-module-build build && vitest run --config vitest.config.ts",
+    "test": "nuxt-module-build build && pnpm test:built",
+    "test:built": "vitest run --config vitest.config.ts",
     "test:watch": "vitest --config vitest.config.ts",
     "typecheck": "nuxt-module-build build && tsc -p tsconfig.runtime.json && nuxi prepare test/fixtures/full && tsc --noEmit -p test/fixtures/full/.nuxt/tsconfig.server.json"
   },
