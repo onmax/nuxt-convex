@@ -31,13 +31,11 @@ jobs:
           ref: ${{ inputs.ref || github.sha }}
       - uses: ./.github/actions/setup-pnpm
       - run: pnpm lint
-      # The Nuxt module imports vue-convex's built output, so build before anything type-aware.
-      - run: pnpm build
+      # Type checking builds Vue first, then Nuxt. Reuse those outputs for the remaining checks.
       - run: pnpm typecheck
-      # Reads packages/*/dist, so it runs after the build
       - run: pnpm check:doctor
-      - run: pnpm test
-      - run: pnpm validate:packages
+      - run: pnpm --filter vue-convex --filter nuxt-convex run test:built
+      - run: pnpm lint:packages
 
   docs:
     runs-on: ubuntu-24.04

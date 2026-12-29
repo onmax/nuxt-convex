@@ -67,7 +67,8 @@
   "scripts": {
     "build": "tsdown",
     "dev": "tsdown --watch",
-    "test": "pnpm build && vitest run --config vitest.config.ts",
+    "test": "pnpm build && pnpm test:built",
+    "test:built": "vitest run --config vitest.config.ts",
     "test:watch": "vitest --config vitest.config.ts",
     "typecheck": "pnpm build && tsc --noEmit -p tsconfig.json",
     "prepack": "tsdown"
