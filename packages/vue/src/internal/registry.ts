@@ -75,20 +75,22 @@ export function createSubscriptionRegistry(getClient: () => ConvexClient | undef
         notify()
     }
 
+    let state: 'active' | 'held' | 'ended' = 'active'
+    const isCurrent = (): boolean => state !== 'ended' && getClient() === client && records.get(key) === current
     let unsubscribe: () => void
     try {
       unsubscribe = client.onUpdate(
         query,
         args,
         (value) => {
-          if (getClient() !== client || records.get(key) !== current)
+          if (!isCurrent())
             return
           Object.assign(current, { status: 'success', data: value, error: undefined, updatedAt: Date.now() })
           notify()
           onResult(value)
         },
         (error) => {
-          if (getClient() !== client || records.get(key) !== current)
+          if (!isCurrent())
             return
           Object.assign(current, { status: 'error', data: undefined, error, updatedAt: Date.now() })
           notify()
@@ -97,28 +99,30 @@ export function createSubscriptionRegistry(getClient: () => ConvexClient | undef
       )
     }
     catch (error) {
+      state = 'ended'
       current.consumers--
       drop()
       throw error
     }
     notify()
 
-    let released = false
     return (delay) => {
-      if (released)
+      if (state !== 'active')
         return
-      released = true
       current.consumers--
       if (!delay || getClient() !== client) {
+        state = 'ended'
         unsubscribe()
         drop()
         return
       }
       retainableClients.add(client)
+      state = 'held'
       current.held++
       const end = (): void => {
         held.delete(end)
         current.held--
+        state = 'ended'
         unsubscribe()
         drop()
       }
