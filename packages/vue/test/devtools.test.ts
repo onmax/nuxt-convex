@@ -164,6 +164,32 @@ describe('subscription registry', () => {
     expect(context.registry.records.size).toBe(0)
   })
 
+  it.each([0, 1000])('ignores late updates to a shared query after %i ms of keepAlive', (delay) => {
+    const { context, mount } = setup(delay)
+    const client = getLastRealtimeClient()
+    const first = mount()
+    const second = mount()
+    const old = client.listeners[0]!
+    first()
+    if (delay) {
+      old.onResult('held')
+      expect(readDevtoolsSnapshot(context).queries[0]?.data).toBe('held')
+      vi.advanceTimersByTime(delay)
+    }
+    expect(client.listeners).toHaveLength(1)
+    client.listeners[0]!.onResult('current')
+    const changed = vi.fn()
+    const off = context.registry.onChange(changed)
+    old.onResult('late')
+    old.onError(new Error('late'))
+    expect(readDevtoolsSnapshot(context).queries[0]).toMatchObject({ status: 'success', data: 'current', consumers: 1 })
+    expect(changed).not.toHaveBeenCalled()
+    off()
+    second()
+    context.registry.flushHeld()
+    expect(client.listeners).toHaveLength(0)
+  })
+
   it('starts fresh for an already mounted query when the deployment changes', async () => {
     const { harness, context, mount } = setup(1000)
     const unmount = mount()
